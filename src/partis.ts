@@ -44,7 +44,7 @@ export const PARTIS: readonly Parti[] = [
     nom: "La France insoumise",
     source: "Programme du Nouveau Front populaire (juin 2024) et L'Avenir en commun",
     propositions: [
-      { texte: "Ramener l'âge légal de départ à 60 ans", reglage: "age_legal", valeur: 62, approximation: "le jeu ne descend pas sous 62 ans" },
+      { texte: "Ramener l'âge légal de départ à 60 ans", reglage: "age_legal", valeur: 62, approximation: "le jeu ne descend pas sous 62 ans (âge actuel : 62 ans et 9 mois, réforme de 2023 suspendue)" },
       { texte: "Rétablir un impôt sur la fortune renforcé", reglage: "taxe_tres_hauts_patrimoines", valeur: 2, approximation: "modélisé par l'impôt plancher de 2 %, à l'assiette plus étroite qu'un ISF" },
       { texte: "Supprimer la flat tax et imposer les revenus du capital au barème", reglage: "ir_pfu", valeur: 25, approximation: "modélisé par un taux forfaitaire de 25 %" },
       { texte: "Revaloriser le point d'indice des fonctionnaires d'environ 10 %", reglage: "point_indice", valeur: 2, approximation: "+2 points par an au-dessus de la tendance" },
@@ -58,10 +58,10 @@ export const PARTIS: readonly Parti[] = [
     source: "Positions du groupe socialiste lors des débats budgétaires de 2025",
     propositions: [
       { texte: "Impôt plancher de 2 % sur les patrimoines de plus de 100 M€ (taxe Zucman)", reglage: "taxe_tres_hauts_patrimoines", valeur: 2 },
-      { texte: "Suspendre la réforme des retraites de 2023", reglage: "age_legal", valeur: 62.75, approximation: "âge figé à 62 ans et 9 mois" },
+      { texte: "Revaloriser toutes les pensions sur l'inflation en 2027", reglage: "retraites", valeur: -1.5, unAn: true, approximation: "annule le gel des pensions au-dessus de 1 260 € prévu par le PLFSS 2027, dont le coût est chiffré à ≈ 4 Md€" },
       { texte: "Maintenir la contribution exceptionnelle des grandes entreprises à ses taux de 2025", reglage: "is_surtaxe", valeur: 6.25, approximation: "revenir aux taux de 2025 (20,6 % et 41,2 %) au lieu de 15,7 % et 31,4 % ajoute ≈ 31 % aux 5 Md€ attendus" },
     ],
-    maintient: ["Indexation des pensions sur l'inflation"],
+    maintient: ["Suspension de la réforme des retraites de 2023, obtenue en LFSS 2026"],
     nonRepresentables: ["Taxation des rachats d'actions"],
   },
   {
@@ -85,7 +85,7 @@ export const PARTIS: readonly Parti[] = [
       { texte: "Réduire les effectifs de l'État", reglage: "masse_salariale", valeur: -0.25, approximation: "−0,25 % d'effectifs publics par an" },
       { texte: "Ralentir la progression des dépenses d'assurance maladie", reglage: "sante_ondam", valeur: 2.5, approximation: "ONDAM à 2,5 % par an" },
     ],
-    maintient: ["Âge légal à 64 ans", "Pas de hausse générale des impôts"],
+    maintient: ["Pas de hausse générale des impôts"],
     nonRepresentables: ["Lutte renforcée contre la fraude sociale et fiscale"],
   },
   {
@@ -93,12 +93,11 @@ export const PARTIS: readonly Parti[] = [
     nom: "Les Démocrates (MoDem)",
     source: "Plan budgétaire présenté par François Bayrou le 15 juillet 2025",
     propositions: [
-      { texte: "Année blanche : pas de revalorisation des pensions", reglage: "retraites", valeur: 1.75, unAn: true, approximation: "sous-indexation d'environ l'inflation, pendant un an" },
       { texte: "Année blanche : pas de revalorisation des prestations sociales", reglage: "aides_transferts", valeur: 1.75, unAn: true, approximation: "sous-indexation d'environ l'inflation, pendant un an" },
       { texte: "Doubler les franchises médicales", reglage: "franchises_medicales", valeur: 2 },
       { texte: "Année blanche : pas de revalorisation du barème de l'impôt sur le revenu", reglage: "ir_indexation_bareme", valeur: 2, unAn: true, approximation: "sous-indexation d'environ l'inflation, pendant un an" },
     ],
-    maintient: ["Âge légal à 64 ans"],
+    maintient: ["Gel des pensions, déjà largement repris par le PLFSS 2027 pour les pensions au-dessus de 1 260 €"],
     nonRepresentables: ["Suppression de deux jours fériés"],
   },
   {

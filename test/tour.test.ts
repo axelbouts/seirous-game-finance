@@ -18,9 +18,9 @@ describe("historique des réglages", () => {
     const [retraites, tva] = mesuresDepuisHistorique({ 2027: { tva: 21, retraites: 1 }, 2028: { tva: 20, retraites: 0 } }, annees).sort((a, b) => a.levier.localeCompare(b.levier));
     expect(tva!.montants[2027]).toBeCloseTo(7, 9);
     expect(tva!.montants[2028]).toBe(0);
-    // Une année de sous-indexation reste acquise : 3,1 Md€ chaque année ensuite.
-    expect(retraites!.montants[2027]).toBeCloseTo(3.1, 9);
-    expect(retraites!.montants[2031]).toBeCloseTo(3.1, 9);
+    // Une année de sous-indexation reste acquise : 2,8 Md€ chaque année ensuite.
+    expect(retraites!.montants[2027]).toBeCloseTo(2.8, 9);
+    expect(retraites!.montants[2031]).toBeCloseTo(2.8, 9);
   });
 });
 

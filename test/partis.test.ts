@@ -25,7 +25,7 @@ describe("conseil des partis", () => {
 
   it("une année blanche ne dure qu'un an : ses réglages reviennent à la référence l'année suivante", () => {
     const retours = retoursApresUnAn("modem");
-    expect(Object.keys(retours).sort()).toEqual(["aides_transferts", "ir_indexation_bareme", "retraites"]);
+    expect(Object.keys(retours).sort()).toEqual(["aides_transferts", "ir_indexation_bareme"]);
     const ponctuel = mesuresDepuisHistorique({ 2027: politiqueDuParti("modem"), 2028: retours }, [2027, 2028, 2029, 2030, 2031]);
     const permanent = mesuresDepuisHistorique({ 2027: politiqueDuParti("modem") }, [2027, 2028, 2029, 2030, 2031]);
     const total = (m: typeof ponctuel) => m.reduce((s, x) => s + (x.montants[2031] ?? 0), 0);

@@ -73,12 +73,12 @@ describe("niveau 2 : sous-leviers", () => {
   });
 
   it("l'âge légal monte en charge sur 4 ans", () => {
-    const montants = montantsParSousLevier({ 2027: { age_legal: 65 } }, annees).get("age_legal")!;
+    const montants = montantsParSousLevier({ 2027: { age_legal: 63.75 } }, annees).get("age_legal")!;
     expect([2027, 2028, 2029, 2030, 2031].map((a) => montants[a])).toEqual([2.25, 4.5, 6.75, 9, 9]);
   });
 
   it("revenir sur une mesure à montée lente la défait progressivement", () => {
-    const montants = montantsParSousLevier({ 2027: { age_legal: 65 }, 2029: { age_legal: 64 } }, annees).get("age_legal")!;
+    const montants = montantsParSousLevier({ 2027: { age_legal: 63.75 }, 2029: { age_legal: 62.75 } }, annees).get("age_legal")!;
     expect(montants[2028]).toBe(4.5);
     expect(montants[2029]!).toBeLessThan(4.5);
     expect(montants[2029]!).toBeGreaterThan(0);
