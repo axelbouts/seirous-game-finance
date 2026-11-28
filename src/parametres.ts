@@ -18,6 +18,11 @@ export const PARAMETRES_DEFAUT: Parametres = {
   // Ordres de grandeur type Laubach (2009) : ~25 pb par point de déficit, ~3 pb par point de dette.
   primeParPointDeficit: 0.25,
   primeParPointDette: 0.03,
+  primeParDegradation: 0.002,
+  // Une dégradation par tranche de 3 points de dette au-dessus de la trajectoire annoncée.
+  paliersDegradation: 0.03,
+  // Hypothèse : écart OAT-Bund ≈ 0,8 point.
+  spreadReference: 0.008,
 };
 
 /** Plages autorisées en mode expert (bornes incluses). */

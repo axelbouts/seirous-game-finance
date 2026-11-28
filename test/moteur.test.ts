@@ -1,22 +1,54 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { chargerMillesime, LEVIERS, PARAMETRES_DEFAUT, simuler, soldePrimaireStabilisant, type MillesimeJson } from "../src";
+import { LEVIERS, PARAMETRES_DEFAUT, simuler, soldePrimaireStabilisant, trajectoires, chargerMillesime } from "../src";
+import { json, millesime, permanent, POINT } from "./outils";
 
-const json: MillesimeJson = JSON.parse(readFileSync(new URL("../data/millesime-plf2027.json", import.meta.url), "utf8"));
-const millesime = chargerMillesime(json);
-const annees = millesime.annees.map((a) => a.annee);
-const permanent = (montant: number) => Object.fromEntries(annees.map((a) => [a, montant]));
-const POINT = 0.001; // 0,1 point de PIB
+describe("test de non-régression n° 1 : sans mesure, le moteur retrouve la trajectoire officielle", () => {
+  const objectifs = simuler({ millesime, reference: "objectifs" });
 
-describe("test de non-régression n° 1 : sans mesure, le moteur retrouve la trajectoire du millésime", () => {
-  const reference = simuler({ millesime });
-  it.each(millesime.annees)("$annee : solde et dette à ±0,1 point", (a) => {
-    const r = reference.find((x) => x.annee === a.annee)!;
+  it.each(millesime.annees.filter((a) => a.dette !== undefined))("$annee : solde, dette et intérêts publiés à ±0,1 point", (a) => {
+    const r = objectifs.find((x) => x.annee === a.annee)!;
     expect(Math.abs(r.soldePublic - a.soldePublic)).toBeLessThan(POINT);
-    expect(Math.abs(r.dette - a.dette)).toBeLessThan(POINT);
-    expect(Math.abs(r.chargeInterets - a.chargeInterets)).toBeLessThan(POINT);
-    expect(r.effetBrut).toBe(0);
-    expect(Math.abs(r.ecartPib)).toBeLessThan(1e-12);
+    expect(Math.abs(r.dette - a.dette!)).toBeLessThan(POINT);
+    expect(Math.abs(r.chargeInterets - a.chargeInterets!)).toBeLessThan(POINT);
+  });
+
+  it("toutes les années : solde annoncé retrouvé, aucun effet parasite", () => {
+    objectifs.forEach((r, k) => {
+      expect(Math.abs(r.soldePublic - millesime.annees[k]!.soldePublic)).toBeLessThan(POINT);
+      expect(r.effetBrut).toBe(0);
+      expect(Math.abs(r.ecartPib)).toBeLessThan(1e-12);
+      expect(r.degradations).toBe(0);
+    });
+  });
+});
+
+describe("cohérence avec les documents officiels (validation du calage)", () => {
+  const { objectifs } = trajectoires(millesime);
+
+  it("le stock-flux calé en 2027 retrouve celui retenu par le HCFP (+0,5 pt) à ±0,1 pt", () => {
+    expect(Math.abs(objectifs[0]!.stockFlux - 0.005)).toBeLessThan(POINT);
+  });
+
+  it("la règle de refinancement (1/8,5 par an) retrouve le taux apparent 2027 implicite à ±0,05 pt", () => {
+    const i2026 = millesime.initial.tauxApparent;
+    const predit = i2026 + PARAMETRES_DEFAUT.partRefinancement * (millesime.annees[0]!.tauxOat10 - i2026);
+    expect(Math.abs(predit - objectifs[0]!.tauxApparent)).toBeLessThan(0.0005);
+  });
+});
+
+describe("trajectoire tendancielle (référence du jeu)", () => {
+  const { objectifs, tendanciel } = trajectoires(millesime);
+
+  it("identique à la trajectoire officielle sur les années publiées", () => {
+    expect(tendanciel[0]).toEqual(objectifs[0]);
+  });
+
+  it("au-delà, solde primaire figé : le déficit se creuse sous l'effet des intérêts et la dette dérive", () => {
+    for (let k = 1; k < tendanciel.length; k++) {
+      expect(tendanciel[k]!.soldePrimaire).toBeCloseTo(tendanciel[0]!.soldePrimaire, 12);
+      expect(tendanciel[k]!.soldePublic).toBeLessThan(tendanciel[k - 1]!.soldePublic);
+      expect(tendanciel[k]!.dette).toBeGreaterThan(objectifs[k]!.dette);
+    }
   });
 });
 
@@ -54,7 +86,7 @@ describe("effets de second tour", () => {
     expect(is.at(-1)!.ecartPib).toBeLessThan(ir.at(-1)!.ecartPib);
   });
 
-  it("des multiplicateurs nuls ramènent l'effet net à l'effet brut (hors intérêts)", () => {
+  it("sans multiplicateurs ni prime de risque, l'effet net égale l'effet brut", () => {
     const zero = { impact: 0, persistance: 0 };
     const p = { ...PARAMETRES_DEFAUT, multiplicateurs: { depense: zero, menages: zero, entreprises: zero }, primeParPointDeficit: 0, primeParPointDette: 0 };
     const [an1] = simuler({ millesime, parametres: p, mesures: [{ levier: "retraites", montants: permanent(10) }] });
@@ -63,8 +95,8 @@ describe("effets de second tour", () => {
 });
 
 describe("charge d'intérêts : résultat, pas levier", () => {
-  const reference = simuler({ millesime });
-  const choc = simuler({ millesime, chocs: [{ annee: 2027, tauxMarchePts: 1 }] });
+  const reference = simuler({ millesime, reference: "objectifs" });
+  const choc = simuler({ millesime, reference: "objectifs", chocs: [{ annee: 2027, tauxMarchePts: 1 }] });
 
   it("un choc de taux se transmet progressivement au taux apparent", () => {
     const ecarts = choc.map((r, k) => r.tauxApparent - reference[k]!.tauxApparent);
@@ -80,9 +112,15 @@ describe("charge d'intérêts : résultat, pas levier", () => {
     });
   });
 
-  it("un dérapage budgétaire déclenche une prime de risque", () => {
-    const relance = simuler({ millesime, mesures: [{ levier: "regalien", montants: permanent(-30) }] });
+  it("un dérapage budgétaire déclenche une prime de risque et élargit l'écart avec l'Allemagne", () => {
+    const relance = simuler({ millesime, reference: "objectifs", mesures: [{ levier: "regalien", montants: permanent(-30) }] });
     expect(relance.at(-1)!.tauxMarche).toBeGreaterThan(reference.at(-1)!.tauxMarche);
+    expect(relance.at(-1)!.spread).toBeGreaterThan(PARAMETRES_DEFAUT.spreadReference);
+  });
+
+  it("une dérive de la dette au-delà de la trajectoire annoncée provoque des dégradations", () => {
+    const passif = simuler({ millesime });
+    expect(passif.at(-1)!.degradations).toBeGreaterThan(0);
   });
 });
 
@@ -94,8 +132,7 @@ describe("indicateurs et robustesse", () => {
   it("le solde primaire stabilisant stabilise effectivement la dette (sans stock-flux)", () => {
     const r = simuler({ millesime })[0]!;
     const dPrec = millesime.initial.dette;
-    const g = r.croissanceNominale;
-    const d = (dPrec * (1 + r.tauxApparent)) / (1 + g) - r.soldePrimaireStabilisant;
+    const d = (dPrec * (1 + r.tauxApparent)) / (1 + r.croissanceNominale) - r.soldePrimaireStabilisant;
     expect(d).toBeCloseTo(dPrec, 12);
   });
 

@@ -3,33 +3,52 @@
 Moteur macro-budgétaire du serious game mobile « Budget de la Nation ».
 Spécification : [doc Claude Docs](https://claude.ai/artifact/NJmCPJPvUJzJDE4Cfs1WtN).
 
-## Ce que fait le moteur (v0)
+## Ce que fait le moteur
 
 Boucle annuelle sur 5 ans (2027-2031), en TypeScript pur et déterministe :
 
-mesures du joueur → activité (multiplicateurs) → solde (dont conjoncturel) → prime de risque → taux apparent → charge d'intérêts → dette
+mesures du joueur → activité (multiplicateurs) → solde (dont conjoncturel) → dette → note et prime de risque → taux apparent → charge d'intérêts
 
-- 13 leviers de niveau 1, chacun rattaché à un canal (dépense, ménages, entreprises).
-- Dette : `d_t = d_{t-1}·(1+i)/(1+g) − sp + sf`, avec affichage de (i − g) et du solde primaire stabilisant.
-- Effet brut (ex ante) vs effet net (après second tour) par année.
+- 13 leviers de niveau 1, rattachés à un canal (dépense, ménages, entreprises), avec part de population touchée et visibilité.
+- Dette : `d_t = d_{t-1}·(1+i)/(1+g) − sp + sf`, avec (i − g) et solde primaire stabilisant.
+- Effet brut (ex ante) vs effet net (après second tour).
 - Chocs de taux et de croissance (permanents).
-- Paramètres par défaut dans `src/parametres.ts` : hypothèses de travail à caler par le comité scientifique.
+
+### Deux trajectoires de référence
+
+- **Tendancielle (référence du jeu)** : au-delà de 2027, solde primaire figé ; les intérêts font le reste. C'est au joueur de trouver l'effort.
+- **Objectifs du Gouvernement** (−1 pt de déficit par an jusqu'à 3 % en 2029) : ancre des marchés et des agences de notation.
+
+### Les 4 jauges (`src/jauges.ts`)
+
+| Jauge | Rupture (game over) |
+|---|---|
+| Soutenabilité | spread OAT-Bund > 2 pts, ou 2 dégradations (une par tranche de 3 pts de dette au-dessus de la trajectoire annoncée) |
+| Europe | procédure de déficit excessif : ajustement minimal 0,5 pt/an du solde corrigé ; manque cumulé > 0,6 pt deux années de suite (avertissement la 1re) |
+| Économie | deux années de récession consécutives |
+| Acceptabilité | indice < 20 (censure) ; chaque nouvelle mesure coûte selon son montant, sa visibilité et la population touchée |
+
+Équilibrage figé par les tests : ne rien faire → game over ; plan progressif d'environ 3 pts de PIB → fin du mandat ; choc brutal → censure.
 
 ## Données
 
-`data/millesime-plf2027.json`. **Attention : seuls quelques chiffres viennent de la spec** (solde 2026-2027, croissance 2027, dette 2026, PIB nominal).
-Le reste est marqué `hypothèse` et doit être remplacé par les tableaux du PLF 2027 / RESF.
-Les ajustements stock-flux sont calés automatiquement pour que le moteur retrouve la dette du millésime.
+`data/millesime-plf2027.json`, sourcé ligne à ligne :
+
+- **Officiel** (PLF 2027, avis HCFP 2026-5) : croissance, déflateur, solde et dette 2025-2027, charge d'intérêts des APU 2026-2027, OAT 10 ans, stock-flux.
+- **Objectif du Gouvernement** : solde 2028-2029.
+- **Hypothèses** : 2030-2031, croissance au potentiel après 2027, OAT stable, stock-flux +0,5 pt.
+
+Contrôles de calage dans les tests : le stock-flux 2027 recalculé retrouve celui du HCFP (+0,5 pt), et la règle de refinancement retrouve le taux apparent 2027 implicite.
 
 ## Commandes
 
 ```bash
 npm install
-npm test          # dont le test de non-régression n° 1 (trajectoire de référence à ±0,1 pt)
+npm test          # dont le test de non-régression n° 1 (trajectoire officielle à ±0,1 pt)
 npm run typecheck
-npm run simuler   # trajectoires de référence, 10 Md€ d'économies, choc de taux
+npm run simuler   # trois parties types : passif, plan progressif, choc brutal
 ```
 
 ## Pas encore dans le moteur
 
-Sous-leviers (niveaux 2-3), élasticités comportementales par levier, délais de montée en charge, effets distributifs (OpenFisca), cartes de réformes, jauges et game over, tirage d'aléas.
+Sous-leviers (niveaux 2-3), élasticités comportementales par levier, délais de montée en charge, effets distributifs (OpenFisca), cartes de réformes, vote parlementaire, tirage d'aléas.

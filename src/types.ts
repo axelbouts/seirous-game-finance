@@ -31,6 +31,10 @@ export interface Levier {
   libelle: string;
   famille: "recettes" | "depenses";
   canal: Canal;
+  /** Part de la population directement touchée (0-1). Hypothèse à publier. */
+  touches: number;
+  /** Visibilité de la mesure (0-1). Hypothèse à publier. */
+  visibilite: number;
 }
 
 /** Mesure du joueur : montant ex ante par année, en Md€, niveau (pas flux cumulé). */
@@ -65,6 +69,12 @@ export interface Parametres {
   primeParPointDeficit: number;
   /** Prime de risque, en points de taux, par point de dette (année précédente). */
   primeParPointDette: number;
+  /** Hausse du taux de marché par dégradation de note, en fraction (0.002 = +0,2 point). */
+  primeParDegradation: number;
+  /** Une dégradation par palier de dérive de la dette au-dessus de la trajectoire annoncée. */
+  paliersDegradation: number;
+  /** Écart OAT-Bund 10 ans de la trajectoire annoncée. */
+  spreadReference: number;
 }
 
 export interface AnneeMillesime {
@@ -72,8 +82,9 @@ export interface AnneeMillesime {
   croissanceReelle: number;
   deflateur: number;
   soldePublic: number;
-  chargeInterets: number;
-  dette: number;
+  chargeInterets?: number;
+  dette?: number;
+  stockFlux?: number;
   tauxOat10: number;
   statut: string;
 }
@@ -81,17 +92,25 @@ export interface AnneeMillesime {
 export interface Millesime {
   nom: string;
   sources: string[];
-  initial: { annee: number; pibNominal: number; dette: number; soldePublic: number };
+  initial: { annee: number; pibNominal: number; dette: number; soldePublic: number; chargeInterets: number; tauxApparent: number };
   annees: AnneeMillesime[];
 }
 
 /** Scénario de référence prêt pour le calcul (dérivé du millésime). */
-export interface AnneeReference extends AnneeMillesime {
+export interface AnneeReference {
+  annee: number;
+  statut: string;
+  croissanceReelle: number;
+  deflateur: number;
   croissanceNominale: number;
   pibNominal: number;
+  soldePublic: number;
   soldePrimaire: number;
+  chargeInterets: number;
   tauxApparent: number;
+  tauxOat10: number;
   stockFlux: number;
+  dette: number;
 }
 
 export interface ResultatAnnee {
@@ -99,13 +118,21 @@ export interface ResultatAnnee {
   pibNominal: number;
   /** Écart de niveau de PIB à la référence (−0.004 = PIB 0,4 % plus bas). */
   ecartPib: number;
+  croissanceReelle: number;
   croissanceNominale: number;
   tauxApparent: number;
   tauxMarche: number;
+  /** Écart OAT-Bund 10 ans. */
+  spread: number;
+  /** Nombre cumulé de dégradations de note. */
+  degradations: number;
   chargeInterets: number;
   soldePrimaire: number;
   soldePublic: number;
   dette: number;
+  /** Trajectoire annoncée par le Gouvernement (ancre des marchés et de Bruxelles). */
+  soldeObjectif: number;
+  detteObjectif: number;
   ecartIG: number;
   soldePrimaireStabilisant: number;
   /** Effet ex ante des mesures sur le solde. */

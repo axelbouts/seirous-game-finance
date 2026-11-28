@@ -1,13 +1,21 @@
 import { levier } from "./leviers";
 import { scenarioReference } from "./millesime";
 import { PARAMETRES_DEFAUT } from "./parametres";
-import type { Canal, Choc, Mesure, Millesime, Parametres, ResultatAnnee } from "./types";
+import type { AnneeReference, Canal, Choc, Mesure, Millesime, Parametres, ResultatAnnee } from "./types";
+
+/**
+ * - "tendanciel" (défaut du jeu) : au-delà des années officielles, solde primaire figé au niveau de
+ *   la dernière année officielle ; c'est au joueur de trouver l'effort.
+ * - "objectifs" : la trajectoire annoncée par le Gouvernement.
+ */
+export type ModeReference = "tendanciel" | "objectifs";
 
 export interface EntreeSimulation {
   millesime: Millesime;
   mesures?: Mesure[];
   chocs?: Choc[];
   parametres?: Parametres;
+  reference?: ModeReference;
 }
 
 const CANAUX: readonly Canal[] = ["depense", "menages", "entreprises"];
@@ -22,47 +30,79 @@ export function soldePrimaireStabilisant(dettePrec: number, i: number, g: number
   return (dettePrec * (i - g)) / (1 + g);
 }
 
+/** Trajectoire tendancielle : solde primaire figé après la dernière année officielle. */
+function scenarioTendanciel(millesime: Millesime, objectifs: AnneeReference[], partRefinancement: number): AnneeReference[] {
+  const derniereOfficielle = millesime.annees.reduce((k, a, idx) => (a.dette !== undefined ? idx : k), -1);
+  if (derniereOfficielle < 0 || derniereOfficielle === objectifs.length - 1) return objectifs;
+  const spFige = objectifs[derniereOfficielle]!.soldePrimaire;
+
+  const res = objectifs.slice(0, derniereOfficielle + 1);
+  let dettePrec = res.at(-1)!.dette;
+  let tauxPrec = res.at(-1)!.tauxApparent;
+  for (const o of objectifs.slice(derniereOfficielle + 1)) {
+    const g = o.croissanceNominale;
+    const tauxApparent = tauxPrec + partRefinancement * (o.tauxOat10 - tauxPrec);
+    const chargeInterets = (tauxApparent * dettePrec) / (1 + g);
+    const dette = (dettePrec * (1 + tauxApparent)) / (1 + g) - spFige + o.stockFlux;
+    res.push({ ...o, tauxApparent, chargeInterets, soldePrimaire: spFige, soldePublic: spFige - chargeInterets, dette });
+    dettePrec = dette;
+    tauxPrec = tauxApparent;
+  }
+  return res;
+}
+
+export function trajectoires(millesime: Millesime, parametres: Parametres = PARAMETRES_DEFAUT) {
+  const objectifs = scenarioReference(millesime, parametres.partRefinancement);
+  return { objectifs, tendanciel: scenarioTendanciel(millesime, objectifs, parametres.partRefinancement) };
+}
+
 /**
  * Boucle annuelle (spécification, section 5) :
- * mesures → croissance → solde (dont conjoncturel) → dette → taux → charge d'intérêts.
+ * mesures → croissance → solde (dont conjoncturel) → dette → note et taux → charge d'intérêts.
+ *
+ * Les marchés et les agences jugent par rapport à la trajectoire annoncée (objectifs),
+ * quel que soit le scénario de départ du joueur.
  *
  * Fonction pure et déterministe : mêmes entrées, mêmes sorties.
  */
-export function simuler({ millesime, mesures = [], chocs = [], parametres = PARAMETRES_DEFAUT }: EntreeSimulation): ResultatAnnee[] {
-  const ref = scenarioReference(millesime);
+export function simuler({
+  millesime,
+  mesures = [],
+  chocs = [],
+  parametres = PARAMETRES_DEFAUT,
+  reference = "tendanciel",
+}: EntreeSimulation): ResultatAnnee[] {
   const p = parametres;
+  const { objectifs, tendanciel } = trajectoires(millesime, p);
+  const ref = reference === "objectifs" ? objectifs : tendanciel;
 
   // Mesures en % du PIB de référence, agrégées par canal et par année.
   const mesuresParCanal: Record<Canal, number[]> = { depense: [], menages: [], entreprises: [] };
   ref.forEach((r, t) => {
     for (const c of CANAUX) mesuresParCanal[c][t] = 0;
     for (const m of mesures) {
-      const montant = m.montants[r.annee] ?? 0;
-      mesuresParCanal[levier(m.levier).canal][t]! += montant / r.pibNominal;
+      mesuresParCanal[levier(m.levier).canal][t]! += (m.montants[r.annee] ?? 0) / r.pibNominal;
     }
   });
 
-  const chocsParAnnee = new Map<number, Choc>();
+  const chocsParAnnee = new Map<number, { taux: number; croissance: number }>();
   for (const c of chocs) {
-    const prec = chocsParAnnee.get(c.annee) ?? { annee: c.annee };
-    chocsParAnnee.set(c.annee, {
-      annee: c.annee,
-      tauxMarchePts: (prec.tauxMarchePts ?? 0) + (c.tauxMarchePts ?? 0),
-      croissancePts: (prec.croissancePts ?? 0) + (c.croissancePts ?? 0),
-    });
+    const prec = chocsParAnnee.get(c.annee) ?? { taux: 0, croissance: 0 };
+    chocsParAnnee.set(c.annee, { taux: prec.taux + (c.tauxMarchePts ?? 0) / 100, croissance: prec.croissance + (c.croissancePts ?? 0) / 100 });
   }
 
   const resultats: ResultatAnnee[] = [];
   let dettePrec = millesime.initial.dette;
   let soldePrec = millesime.initial.soldePublic;
-  let detteRefPrec = millesime.initial.dette;
-  let soldeRefPrec = millesime.initial.soldePublic;
   let ecartPibPrec = 0;
   let ecartTauxApparent = 0;
-  let ecartChocCroissance = 0;
-  let ecartChocTaux = 0;
+  let chocCroissance = 0;
+  let chocTaux = 0;
+  let degradations = 0;
 
   ref.forEach((r, t) => {
+    const ancre = objectifs[t]!;
+    const ancrePrec = t > 0 ? objectifs[t - 1]! : { soldePublic: millesime.initial.soldePublic, dette: millesime.initial.dette };
     const choc = chocsParAnnee.get(r.annee);
 
     // 1. Activité : somme des impulsions passées pondérées par le profil de multiplicateur.
@@ -74,18 +114,19 @@ export function simuler({ millesime, mesures = [], chocs = [], parametres = PARA
         ecartPib -= impact * Math.pow(persistance, t - s) * impulsion;
       }
     }
-    // Un choc de croissance est un choc de niveau permanent.
-    ecartChocCroissance += (choc?.croissancePts ?? 0) / 100;
-    ecartPib += ecartChocCroissance;
+    // Chocs de niveau permanents.
+    chocCroissance += choc?.croissance ?? 0;
+    chocTaux += choc?.taux ?? 0;
+    ecartPib += chocCroissance;
 
     const g = ((1 + r.croissanceNominale) * (1 + ecartPib)) / (1 + ecartPibPrec) - 1;
+    const croissanceReelle = ((1 + r.croissanceReelle) * (1 + ecartPib)) / (1 + ecartPibPrec) - 1;
     const pibNominal = r.pibNominal * (1 + ecartPib);
 
-    // 2. Taux : prime de risque relative à la référence, transmise au stock via le refinancement.
-    const ecartPrime = prime(p, soldePrec, dettePrec) - prime(p, soldeRefPrec, detteRefPrec);
-    // Un choc de taux est permanent : il s'ajoute au taux de marché des années suivantes.
-    ecartChocTaux += (choc?.tauxMarchePts ?? 0) / 100;
-    const ecartTauxMarche = ecartPrime + ecartChocTaux;
+    // 2. Taux : prime de risque vs trajectoire annoncée + dégradations + chocs, transmis au stock par le refinancement.
+    const ecartPrime = prime(p, soldePrec, dettePrec) - prime(p, ancrePrec.soldePublic, ancrePrec.dette);
+    const ecartTauxMarche = ecartPrime + p.primeParDegradation * degradations + chocTaux;
+    // Le taux apparent de référence intègre déjà la convergence vers l'OAT ; on n'y transmet que l'écart.
     ecartTauxApparent += p.partRefinancement * (ecartTauxMarche - ecartTauxApparent);
     const tauxApparent = r.tauxApparent + ecartTauxApparent;
 
@@ -98,17 +139,26 @@ export function simuler({ millesime, mesures = [], chocs = [], parametres = PARA
     // 4. Dette.
     const dette = (dettePrec * (1 + tauxApparent)) / (1 + g) - soldePrimaire + r.stockFlux;
 
+    // 5. Agences : une dégradation par palier de dérive de la dette au-dessus de la trajectoire annoncée.
+    degradations = Math.max(degradations, Math.floor(Math.max(0, dette - ancre.dette) / p.paliersDegradation));
+
+    const tauxMarche = r.tauxOat10 + ecartTauxMarche;
     resultats.push({
       annee: r.annee,
       pibNominal,
       ecartPib,
+      croissanceReelle,
       croissanceNominale: g,
       tauxApparent,
-      tauxMarche: r.tauxOat10 + ecartTauxMarche,
+      tauxMarche,
+      spread: p.spreadReference + (tauxMarche - ancre.tauxOat10),
+      degradations,
       chargeInterets,
       soldePrimaire,
       soldePublic,
       dette,
+      soldeObjectif: ancre.soldePublic,
+      detteObjectif: ancre.dette,
       ecartIG: tauxApparent - g,
       soldePrimaireStabilisant: soldePrimaireStabilisant(dettePrec, tauxApparent, g),
       effetBrut,
@@ -117,8 +167,6 @@ export function simuler({ millesime, mesures = [], chocs = [], parametres = PARA
 
     dettePrec = dette;
     soldePrec = soldePublic;
-    detteRefPrec = r.dette;
-    soldeRefPrec = r.soldePublic;
     ecartPibPrec = ecartPib;
   });
 
