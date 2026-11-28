@@ -43,13 +43,17 @@ export interface Mesure {
   montants: Partial<Record<number, number>>;
 }
 
-/** Choc exogène (événement de l'année). Les deux effets sont permanents (chocs de niveau). */
+/** Choc exogène (événement de l'année). Taux et croissance : chocs de niveau permanents. */
 export interface Choc {
   annee: number;
   /** Variation du taux de marché à 10 ans, en points (1 = +1 point). */
   tauxMarchePts?: number;
   /** Choc sur la croissance réelle de l'année, en points (−1 = −1 point). */
   croissancePts?: number;
+  /** Effet direct sur le solde de l'année seulement, en points de PIB (−0,5 = coût de 0,5 pt). */
+  soldePts?: number;
+  /** Effet direct sur le solde, durable à partir de l'année, en points de PIB. */
+  soldePermanentPts?: number;
 }
 
 export interface ProfilMultiplicateur {

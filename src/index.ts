@@ -6,3 +6,5 @@ export { simuler, soldePrimaireStabilisant, type EntreeSimulation } from "./mote
 export { trajectoires, type ModeReference } from "./moteur";
 export * from "./jauges";
 export * from "./vote";
+export * from "./reglages";
+export * from "./aleas";

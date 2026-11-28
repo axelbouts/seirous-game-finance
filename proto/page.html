@@ -103,6 +103,14 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .summary b { color: var(--ink); font-family: var(--font-data); font-weight: 500; }
 .switch { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .switch input { accent-color: var(--accent); width: 16px; height: 16px; }
+.events { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.events li { background: var(--warn-bg); border-radius: 10px; padding: 10px 14px; font-size: 13.5px; display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.events li.bon { background: var(--ok-bg); }
+.events b { font-family: var(--font-data); font-weight: 500; }
+.probas { font-size: 13px; color: var(--muted); }
+.probas summary { cursor: pointer; }
+.probas ul { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 4px; }
+.lever .ref { font-size: 11.5px; color: var(--muted); }
 .note { font-size: 12px; color: var(--muted); margin: 0; max-width: 75ch; }
 .note a { color: var(--accent); }
 </style>
@@ -111,12 +119,14 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   <header>
     <div class="eyebrow">Prototype · millésime PLF 2027 · mandat 2027-2031</div>
     <h1>Budget de la Nation</h1>
-    <p class="lede">Vous êtes ministre des Comptes publics. Réglez l'effort atteint en 2031 sur chaque levier : par défaut, il monte en charge par cinquièmes à partir de 2027. Tenez les quatre jauges jusqu'à la fin du mandat.</p>
+    <p class="lede">Vous êtes ministre des Comptes publics. Réglez les taux d'impôt, l'indexation des pensions et le rythme des dépenses, faites voter vos budgets et encaissez les aléas. Tenez les quatre jauges jusqu'à la fin du mandat.</p>
   </header>
 
   <div id="verdict" class="verdict" role="status" aria-live="polite"></div>
 
   <section class="gauges" id="gauges" aria-label="Jauges"></section>
+
+  <ul class="events" id="events" hidden></ul>
 
   <div class="main">
     <div class="panel">
@@ -137,20 +147,26 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 
     <div class="panel">
       <div style="display:grid;gap:10px">
-        <h2>Arbitrages en 2031</h2>
+        <h2>Vos arbitrages</h2>
         <div class="summary" id="summary"></div>
         <div class="toolbar">
           <button type="button" id="preset-plan" class="primary">Charger un plan progressif</button>
           <button type="button" id="preset-brutal">Plan choc</button>
           <button type="button" id="reset">Tout remettre à zéro</button>
         </div>
-        <label class="switch"><input type="checkbox" id="immediat"> Tout appliquer dès 2027 (sans montée en charge)</label>
+        <label class="switch"><input type="checkbox" id="immediat"> Appliquer les taux dès 2027 (sinon montée en charge sur 5 ans)</label>
+        <div class="toolbar" id="aleas-bar">
+          <button type="button" id="aleas-tirer">Tirer les aléas</button>
+          <button type="button" id="aleas-off" hidden>Sans aléas</button>
+          <span class="switch" id="aleas-etat">Aléas désactivés</span>
+        </div>
+        <details class="probas"><summary>Probabilités des aléas</summary><ul id="probas"></ul></details>
       </div>
       <div id="levers"></div>
     </div>
   </div>
 
-  <p class="note">Prototype de test d'interface. Données : PLF 2027 et avis du HCFP n° 2026-5 jusqu'en 2027 ; objectifs du Gouvernement en 2028-2029 ; hypothèses au-delà. Multiplicateurs, seuils et coût politique sont des hypothèses de travail à valider par un comité scientifique. Montant positif : économie ou hausse de prélèvement ; négatif : dépense ou baisse d'impôt.</p>
+  <p class="note">Prototype de test d'interface. Données : PLF 2027 et avis du HCFP n° 2026-5 jusqu'en 2027 ; objectifs du Gouvernement en 2028-2029 ; hypothèses au-delà. Multiplicateurs, seuils et coût politique sont des hypothèses de travail à valider par un comité scientifique. Chaque réglage est converti en milliards avec un rendement moyen (survolez un réglage pour voir sa base) : ce sont des ordres de grandeur, pas des chiffrages officiels. Les réglages « par an » se cumulent : un point de sous-indexation rapporte cinq fois plus en 2031 qu'en 2027.</p>
 </div>
 
 <script>/*MOTEUR*/</script>
@@ -159,7 +175,9 @@ const M = window.Moteur;
 const millesime = M.chargerMillesime(window.MILLESIME);
 const ANNEES = millesime.annees.map(a => a.annee);
 const POPULATION = 68.6e6;
-const etat = Object.fromEntries(M.LEVIERS.map(l => [l.id, 0]));
+const etat = Object.fromEntries(M.REGLAGES.map(r => [r.levier, r.reference]));
+let graine = null;
+const BONS = new Set(["reprise", "detente"]);
 let immediat = false;
 const decisions = {};
 const ISSUES = { adopte: "adopté", amende: "amendé", rejete: "rejeté", force: "49.3" };
@@ -168,11 +186,15 @@ const fmt = (x, d = 1) => (x * 100).toLocaleString("fr-FR", { minimumFractionDig
 const md = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toLocaleString("fr-FR") + " Md€";
 const parHab = x => Math.round(Math.abs(x) * 1e9 / POPULATION).toLocaleString("fr-FR") + " € par habitant";
 
+const nombre = (x, d) => x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const decimales = r => (String(r.pas).split(".")[1] || "").length;
+function valeurTexte(r, v) {
+  const signe = r.reference === 0 && v > 0 ? "+" : v < 0 ? "−" : "";
+  return `${signe}${nombre(Math.abs(v), decimales(r))} ${r.unite}`;
+}
+
 function mesures() {
-  return M.LEVIERS.filter(l => etat[l.id] !== 0).map(l => ({
-    levier: l.id,
-    montants: Object.fromEntries(ANNEES.map((a, k) => [a, immediat ? etat[l.id] : Math.round(etat[l.id] * (k + 1) / ANNEES.length * 10) / 10])),
-  }));
+  return M.mesuresDepuisReglages(etat, ANNEES, immediat ? "immediate" : "progressive");
 }
 
 function construireLeviers() {
@@ -182,10 +204,12 @@ function construireLeviers() {
     box.className = "family";
     box.innerHTML = `<h3><span>${famille === "recettes" ? "Recettes" : "Dépenses"}</span><span class="num" id="tot-${famille}"></span></h3>`;
     for (const l of M.LEVIERS.filter(x => x.famille === famille)) {
+      const r = M.reglage(l.id);
       const row = document.createElement("div");
       row.className = "lever";
-      row.innerHTML = `<label for="l-${l.id}">${l.libelle}</label><output id="o-${l.id}" for="l-${l.id}"></output>
-        <input type="range" id="l-${l.id}" min="-20" max="40" step="1" value="0" aria-describedby="p-${l.id}">
+      row.title = r.base;
+      row.innerHTML = `<label for="l-${l.id}">${r.libelle}</label><output id="o-${l.id}" for="l-${l.id}"></output>
+        <input type="range" id="l-${l.id}" min="${r.min}" max="${r.max}" step="${r.pas}" value="${r.reference}" aria-describedby="p-${l.id}">
         <div class="per" id="p-${l.id}"></div>`;
       row.querySelector("input").addEventListener("input", e => { etat[l.id] = Number(e.target.value); rendre(); });
       box.appendChild(row);
@@ -198,9 +222,9 @@ function appliquer(valeurs, choc = false) {
   immediat = choc;
   for (const a of Object.keys(decisions)) delete decisions[a];
   document.getElementById("immediat").checked = choc;
-  for (const l of M.LEVIERS) {
-    etat[l.id] = valeurs[l.id] ?? 0;
-    document.getElementById("l-" + l.id).value = etat[l.id];
+  for (const r of M.REGLAGES) {
+    etat[r.levier] = valeurs[r.levier] ?? r.reference;
+    document.getElementById("l-" + r.levier).value = etat[r.levier];
   }
   rendre();
 }
@@ -261,9 +285,19 @@ function rendreGraphique(partie, tendanciel, objectifs) {
     ${marque}</svg>`;
 }
 
-function rendreTableau(partie) {
+function rendreEvenements(evenements, partie) {
+  const ul = document.getElementById("events");
+  const derniere = partie.annees.at(-1).resultat.annee;
+  const visibles = evenements.filter(e => e.annee <= derniere);
+  ul.hidden = graine === null;
+  ul.innerHTML = graine === null ? "" : visibles.length === 0
+    ? `<li class="bon">Aucun aléa ne survient pendant ce mandat (tirage n° ${graine}).</li>`
+    : visibles.map(e => `<li class="${BONS.has(e.alea.id) ? "bon" : ""}"><b>${e.annee}</b><strong>${e.alea.libelle}</strong><span>${e.alea.description}</span></li>`).join("");
+}
+
+function rendreTableau(partie, evenements) {
   const lignes = partie.annees.map(({ resultat: r, vote: v }) => `<tr>
-    <td class="num">${r.annee}</td>
+    <td class="num">${r.annee}${evenements.some(e => e.annee === r.annee) ? " ⚡" : ""}</td>
     <td><span class="pill ${v.issue === "adopte" ? "ok" : v.issue === "rejete" ? "ko" : "warn"}" title="${v.retire > 0 ? md(-v.retire).replace("−", "") + " retirés par le Parlement" : ""}">${ISSUES[v.issue]}${v.retire > 0.05 ? " −" + Math.round(v.retire) : ""}</span></td>
     <td><input type="checkbox" id="f-${r.annee}" data-annee="${r.annee}" ${decisions[r.annee] === "forcer" ? "checked" : ""} aria-label="Passer en force en ${r.annee}"></td>
     <td class="num ${r.soldePublic < r.soldeObjectif ? "bad" : ""}">${fmt(r.soldePublic)}</td>
@@ -278,16 +312,21 @@ function rendreTableau(partie) {
 
 function rendre() {
   const mes = mesures();
-  const partie = M.jouerPartie({ millesime, mesures: mes, decisions });
+  const evenements = graine === null ? [] : M.tirerAleas(graine, ANNEES);
+  const partie = M.jouerPartie({ millesime, mesures: mes, decisions, chocs: M.chocsDepuisEvenements(evenements) });
   const { objectifs } = M.trajectoires(millesime);
   const tendanciel = M.simuler({ millesime });
-  for (const l of M.LEVIERS) {
-    const v = etat[l.id], o = document.getElementById("o-" + l.id);
-    o.textContent = md(v);
-    o.className = v > 0 ? "pos" : v < 0 ? "neg" : "";
-    document.getElementById("p-" + l.id).textContent = v === 0 ? "Aucune mesure" : `${v > 0 ? "Effort" : "Relâchement"} de ${parHab(v)} en 2031`;
+  const en2031 = id => Math.round((mes.find(m => m.levier === id)?.montants[ANNEES.at(-1)] ?? 0) * 10) / 10;
+  for (const r of M.REGLAGES) {
+    const v = etat[r.levier], montant = en2031(r.levier), o = document.getElementById("o-" + r.levier);
+    o.textContent = valeurTexte(r, v);
+    o.className = montant > 0 ? "pos" : montant < 0 ? "neg" : "";
+    const ref = r.reference === 0 ? "" : ` · réf. ${valeurTexte(r, r.reference)}`;
+    document.getElementById("p-" + r.levier).textContent = montant === 0
+      ? `Inchangé${ref}`
+      : `${md(montant)} en 2031, ${parHab(montant)}${ref}`;
   }
-  const tot = f => M.LEVIERS.filter(l => l.famille === f).reduce((s, l) => s + etat[l.id], 0);
+  const tot = f => M.LEVIERS.filter(l => l.famille === f).reduce((s, l) => s + en2031(l.id), 0);
   document.getElementById("tot-recettes").textContent = md(tot("recettes"));
   document.getElementById("tot-depenses").textContent = md(tot("depenses"));
   const total = tot("recettes") + tot("depenses");
@@ -296,7 +335,11 @@ function rendre() {
   rendreVerdict(partie);
   rendreJauges(partie);
   rendreGraphique(partie, tendanciel, objectifs);
-  rendreTableau(partie);
+  rendreTableau(partie, evenements);
+  rendreEvenements(evenements, partie);
+  document.getElementById("aleas-etat").textContent = graine === null ? "Aléas désactivés" : `Tirage n° ${graine}`;
+  document.getElementById("aleas-off").hidden = graine === null;
+  document.getElementById("aleas-tirer").textContent = graine === null ? "Tirer les aléas" : "Nouveau tirage";
   document.querySelectorAll("#table input[data-annee]").forEach(c => c.addEventListener("change", e => {
     const a = Number(e.target.dataset.annee);
     if (e.target.checked) decisions[a] = "forcer"; else delete decisions[a];
@@ -304,10 +347,13 @@ function rendre() {
   }));
 }
 
-const PLAN = { sante_ondam: 29, retraites: 24, niches: 26, collectivites: 17, impot_societes: 7, patrimoine: 10 };
+const PLAN = { sante_ondam: 1.5, retraites: 1, niches: 25, collectivites: 1.8, impot_societes: 27, patrimoine: 40, csg_cotisations: 9.7, masse_salariale: -0.5, aides_transferts: 1 };
+document.getElementById("probas").innerHTML = M.ALEAS.map(a => `<li>${a.libelle} : ${Math.round(a.probabilite * 100)} % par an (${a.precedents})</li>`).join("");
+document.getElementById("aleas-tirer").addEventListener("click", () => { graine = Math.floor(Math.random() * 1e6); rendre(); });
+document.getElementById("aleas-off").addEventListener("click", () => { graine = null; rendre(); });
 construireLeviers();
 document.getElementById("preset-plan").addEventListener("click", () => appliquer(PLAN));
-document.getElementById("preset-brutal").addEventListener("click", () => appliquer({ tva: 40, retraites: 30, masse_salariale: 25 }, true));
+document.getElementById("preset-brutal").addEventListener("click", () => appliquer({ tva: 24, retraites: 2, masse_salariale: -2 }, true));
 document.getElementById("immediat").addEventListener("change", e => { immediat = e.target.checked; rendre(); });
 document.getElementById("reset").addEventListener("click", () => appliquer({}));
 rendre();

@@ -85,10 +85,15 @@ export function simuler({
     }
   });
 
-  const chocsParAnnee = new Map<number, { taux: number; croissance: number }>();
+  const chocsParAnnee = new Map<number, { taux: number; croissance: number; solde: number; soldePermanent: number }>();
   for (const c of chocs) {
-    const prec = chocsParAnnee.get(c.annee) ?? { taux: 0, croissance: 0 };
-    chocsParAnnee.set(c.annee, { taux: prec.taux + (c.tauxMarchePts ?? 0) / 100, croissance: prec.croissance + (c.croissancePts ?? 0) / 100 });
+    const prec = chocsParAnnee.get(c.annee) ?? { taux: 0, croissance: 0, solde: 0, soldePermanent: 0 };
+    chocsParAnnee.set(c.annee, {
+      taux: prec.taux + (c.tauxMarchePts ?? 0) / 100,
+      croissance: prec.croissance + (c.croissancePts ?? 0) / 100,
+      solde: prec.solde + (c.soldePts ?? 0) / 100,
+      soldePermanent: prec.soldePermanent + (c.soldePermanentPts ?? 0) / 100,
+    });
   }
 
   const resultats: ResultatAnnee[] = [];
@@ -98,6 +103,7 @@ export function simuler({
   let ecartTauxApparent = 0;
   let chocCroissance = 0;
   let chocTaux = 0;
+  let chocSoldePermanent = 0;
   let degradations = 0;
 
   ref.forEach((r, t) => {
@@ -130,9 +136,11 @@ export function simuler({
     ecartTauxApparent += p.partRefinancement * (ecartTauxMarche - ecartTauxApparent);
     const tauxApparent = r.tauxApparent + ecartTauxApparent;
 
-    // 3. Soldes : référence + mesures ex ante + composante conjoncturelle.
+    // 3. Soldes : référence + mesures ex ante + composante conjoncturelle + coûts directs des événements.
     const effetBrut = CANAUX.reduce((acc, c) => acc + mesuresParCanal[c][t]!, 0);
-    const soldePrimaire = r.soldePrimaire + effetBrut + p.semiElasticiteSolde * ecartPib;
+    chocSoldePermanent += choc?.soldePermanent ?? 0;
+    const effetChocs = (choc?.solde ?? 0) + chocSoldePermanent;
+    const soldePrimaire = r.soldePrimaire + effetBrut + p.semiElasticiteSolde * ecartPib + effetChocs;
     const chargeInterets = (tauxApparent * dettePrec) / (1 + g);
     const soldePublic = soldePrimaire - chargeInterets;
 
@@ -162,7 +170,8 @@ export function simuler({
       ecartIG: tauxApparent - g,
       soldePrimaireStabilisant: soldePrimaireStabilisant(dettePrec, tauxApparent, g),
       effetBrut,
-      effetNet: soldePublic - r.soldePublic,
+      // Hors coûts budgétaires directs des événements (leurs effets sur la croissance et les taux restent inclus).
+      effetNet: soldePublic - r.soldePublic - effetChocs,
     });
 
     dettePrec = dette;

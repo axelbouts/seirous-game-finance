@@ -34,6 +34,14 @@ Chaque année, le Parlement adopte si l'indice d'acceptabilité reste ≥ 32 apr
 
 Équilibrage figé par les tests : ne rien faire → sanction européenne ; plan progressif d'environ 110 Md€ en 2031 → adopté chaque année, fin du mandat ; choc de 70 Md€ → amendé, ou censure s'il est passé au 49.3.
 
+### Réglages en unités de politique publique (`src/reglages.ts`)
+
+Le joueur règle des paramètres concrets (taux de TVA, de CSG, d'IS, indexation des pensions, progression de l'ONDAM, effectifs publics…), convertis en Md€ par un rendement moyen par unité. Deux modes : **niveau** (un taux, effet identique chaque année) et **rythme** (une évolution annuelle, effet cumulatif). Rendements statiques : ordres de grandeur à faire valider.
+
+### Aléas (`src/aleas.ts`)
+
+7 événements tirés chaque année (récession, reprise, tension ou détente des taux, flambée de l'énergie, effort de défense, catastrophe climatique), probabilités calées sur 1995-2025. Tirage déterministe par graine : la même graine rejoue la même partie (mode classe, défi du jour).
+
 ## Données
 
 `data/millesime-plf2027.json`, sourcé ligne à ligne :
@@ -56,4 +64,4 @@ npm run proto     # prototype web autonome : dist/budget-de-la-nation.html
 
 ## Pas encore dans le moteur
 
-Sous-leviers (niveaux 2-3), élasticités comportementales par levier, délais de montée en charge, effets distributifs (OpenFisca), cartes de réformes, négociation au vote, tirage d'aléas.
+Sous-leviers (niveaux 2-3), élasticités comportementales par levier, effets distributifs (OpenFisca), cartes de réformes, négociation au vote, décisions année par année.
