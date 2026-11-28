@@ -1,0 +1,306 @@
+<title>Budget de la Nation</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout : un poste de pilotage mobile — jauges en bandeau, courbe de dette, puis les arbitrages par famille. */
+:root {
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --ink: #141a2b;
+  --muted: #5b6478;
+  --line: #d9dee8;
+  --accent: #2741c9;
+  --accent-soft: #e4e8fb;
+  --ok: #1d7a4c;
+  --warn: #b26a00;
+  --ko: #c22a2a;
+  --ok-bg: #e3f3ea;
+  --warn-bg: #fbefd9;
+  --ko-bg: #fae3e3;
+  --ref: #9aa3b5;
+  --font-display: "Archivo", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1320; --surface: #171c2c; --ink: #e8ebf3; --muted: #9aa2b6; --line: #2a3146;
+    --accent: #8ea0ff; --accent-soft: #232b4d; --ok: #5fcf95; --warn: #f0b04f; --ko: #ff7b7b;
+    --ok-bg: #16302a; --warn-bg: #33270f; --ko-bg: #3a1a1d; --ref: #5d6680; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1320; --surface: #171c2c; --ink: #e8ebf3; --muted: #9aa2b6; --line: #2a3146;
+  --accent: #8ea0ff; --accent-soft: #232b4d; --ok: #5fcf95; --warn: #f0b04f; --ko: #ff7b7b;
+  --ok-bg: #16302a; --warn-bg: #33270f; --ko-bg: #3a1a1d; --ref: #5d6680; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+.wrap { max-width: 1080px; margin: 0 auto; display: grid; gap: 20px; }
+header { display: grid; gap: 6px; }
+.eyebrow { font: 500 12px/1 var(--font-data); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+h1 { font: 800 clamp(28px, 6vw, 44px)/1.05 var(--font-display); letter-spacing: -.01em; margin: 0; text-wrap: balance; }
+h2 { font: 700 18px/1.2 var(--font-display); margin: 0; }
+.lede { color: var(--muted); max-width: 62ch; margin: 0; }
+.num { font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+
+.verdict { border-radius: 10px; padding: 14px 16px; display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; font-weight: 600; }
+.verdict.ok { background: var(--ok-bg); color: var(--ok); }
+.verdict.ko { background: var(--ko-bg); color: var(--ko); }
+.verdict small { font-weight: 400; color: var(--ink); }
+
+.gauges { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.gauge { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: grid; gap: 6px; min-width: 0; }
+.gauge .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; }
+.gauge .name { font: 600 13px/1.2 var(--font-body); }
+.pill { font: 500 11px/1 var(--font-data); padding: 4px 7px; border-radius: 99px; white-space: nowrap; }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.ko { background: var(--ko-bg); color: var(--ko); }
+.gauge .value { font: 500 20px/1.1 var(--font-data); }
+.gauge .hint { font-size: 12px; color: var(--muted); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: grid; gap: 14px; min-width: 0; }
+
+.chart svg { width: 100%; height: auto; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 18px; height: 0; border-top: 2.5px solid var(--accent); display: inline-block; }
+.legend i.tend { border-top: 2px dashed var(--ref); }
+.legend i.obj { border-top: 2px dotted var(--muted); }
+
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { font: 500 11px/1.2 var(--font-data); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+td.bad { color: var(--ko); }
+
+.family { display: grid; gap: 4px; }
+.family h3 { font: 600 12px/1 var(--font-data); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 6px 0 4px; display: flex; justify-content: space-between; }
+.lever { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.lever label { font-size: 14px; font-weight: 500; }
+.lever output { font: 500 13px/1 var(--font-data); text-align: right; min-width: 7.5ch; }
+.lever output.pos { color: var(--accent); }
+.lever output.neg { color: var(--warn); }
+.lever input { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.lever .per { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); }
+input[type=range]:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+button { font: 500 13px/1 var(--font-body); padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.summary { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.summary b { color: var(--ink); font-family: var(--font-data); font-weight: 500; }
+.switch { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.switch input { accent-color: var(--accent); width: 16px; height: 16px; }
+.note { font-size: 12px; color: var(--muted); margin: 0; max-width: 75ch; }
+.note a { color: var(--accent); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Prototype · millésime PLF 2027 · mandat 2027-2031</div>
+    <h1>Budget de la Nation</h1>
+    <p class="lede">Vous êtes ministre des Comptes publics. Réglez l'effort atteint en 2031 sur chaque levier : par défaut, il monte en charge par cinquièmes à partir de 2027. Tenez les quatre jauges jusqu'à la fin du mandat.</p>
+  </header>
+
+  <div id="verdict" class="verdict" role="status" aria-live="polite"></div>
+
+  <section class="gauges" id="gauges" aria-label="Jauges"></section>
+
+  <div class="main">
+    <div class="panel">
+      <div class="chart">
+        <h2>Dette publique, % du PIB</h2>
+        <div id="chart"></div>
+        <div class="legend">
+          <span><i></i>Votre trajectoire</span>
+          <span><i class="tend"></i>À politique inchangée</span>
+          <span><i class="obj"></i>Objectif du Gouvernement</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="table" aria-label="Trajectoire annuelle"></table>
+      </div>
+      <p class="note">Effet brut : ce que rapportent vos mesures sur le papier. Effet net : ce qu'il en reste après l'effet sur l'activité, les recettes et les intérêts. L'écart (i − g) compare le taux apparent de la dette et la croissance nominale : positif, la dette grossit d'elle-même.</p>
+    </div>
+
+    <div class="panel">
+      <div style="display:grid;gap:10px">
+        <h2>Arbitrages en 2031</h2>
+        <div class="summary" id="summary"></div>
+        <div class="toolbar">
+          <button type="button" id="preset-plan" class="primary">Charger un plan progressif</button>
+          <button type="button" id="preset-brutal">Plan choc</button>
+          <button type="button" id="reset">Tout remettre à zéro</button>
+        </div>
+        <label class="switch"><input type="checkbox" id="immediat"> Tout appliquer dès 2027 (sans montée en charge)</label>
+      </div>
+      <div id="levers"></div>
+    </div>
+  </div>
+
+  <p class="note">Prototype de test d'interface. Données : PLF 2027 et avis du HCFP n° 2026-5 jusqu'en 2027 ; objectifs du Gouvernement en 2028-2029 ; hypothèses au-delà. Multiplicateurs, seuils et coût politique sont des hypothèses de travail à valider par un comité scientifique. Montant positif : économie ou hausse de prélèvement ; négatif : dépense ou baisse d'impôt.</p>
+</div>
+
+<script>/*MOTEUR*/</script>
+<script>
+const M = window.Moteur;
+const millesime = M.chargerMillesime(window.MILLESIME);
+const ANNEES = millesime.annees.map(a => a.annee);
+const POPULATION = 68.6e6;
+const etat = Object.fromEntries(M.LEVIERS.map(l => [l.id, 0]));
+let immediat = false;
+
+const fmt = (x, d = 1) => (x * 100).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+const md = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toLocaleString("fr-FR") + " Md€";
+const parHab = x => Math.round(Math.abs(x) * 1e9 / POPULATION).toLocaleString("fr-FR") + " € par habitant";
+
+function mesures() {
+  return M.LEVIERS.filter(l => etat[l.id] !== 0).map(l => ({
+    levier: l.id,
+    montants: Object.fromEntries(ANNEES.map((a, k) => [a, immediat ? etat[l.id] : Math.round(etat[l.id] * (k + 1) / ANNEES.length * 10) / 10])),
+  }));
+}
+
+function construireLeviers() {
+  const root = document.getElementById("levers");
+  for (const famille of ["recettes", "depenses"]) {
+    const box = document.createElement("div");
+    box.className = "family";
+    box.innerHTML = `<h3><span>${famille === "recettes" ? "Recettes" : "Dépenses"}</span><span class="num" id="tot-${famille}"></span></h3>`;
+    for (const l of M.LEVIERS.filter(x => x.famille === famille)) {
+      const row = document.createElement("div");
+      row.className = "lever";
+      row.innerHTML = `<label for="l-${l.id}">${l.libelle}</label><output id="o-${l.id}" for="l-${l.id}"></output>
+        <input type="range" id="l-${l.id}" min="-20" max="40" step="1" value="0" aria-describedby="p-${l.id}">
+        <div class="per" id="p-${l.id}"></div>`;
+      row.querySelector("input").addEventListener("input", e => { etat[l.id] = Number(e.target.value); rendre(); });
+      box.appendChild(row);
+    }
+    root.appendChild(box);
+  }
+}
+
+function appliquer(valeurs, choc = false) {
+  immediat = choc;
+  document.getElementById("immediat").checked = choc;
+  for (const l of M.LEVIERS) {
+    etat[l.id] = valeurs[l.id] ?? 0;
+    document.getElementById("l-" + l.id).value = etat[l.id];
+  }
+  rendre();
+}
+
+function etatJauge(rompue, alerte) { return rompue ? ["ko", "rompue"] : alerte ? ["warn", "sous tension"] : ["ok", "tenue"]; }
+
+function rendreJauges(partie) {
+  const a = partie.annees.at(-1);
+  const j = a.jauges, r = a.resultat;
+  const items = [
+    { nom: "Soutenabilité", e: etatJauge(j.soutenabilite.rompue, r.degradations > 0 || r.spread > 0.012), valeur: `${fmt(r.spread, 2)} pt`, hint: `écart avec l'Allemagne · ${r.degradations} dégradation${r.degradations > 1 ? "s" : ""} de note` },
+    { nom: "Cadre européen", e: etatJauge(j.europe.rompue, j.europe.avertissement), valeur: `${fmt(j.europe.compteControle, 1)} pt`, hint: "manque d'ajustement cumulé, seuil 0,6 pt" },
+    { nom: "Économie", e: etatJauge(j.economie.rompue, r.croissanceReelle < 0.003), valeur: `${fmt(r.croissanceReelle)} %`, hint: `croissance · chômage ${fmt(j.economie.chomage)} %` },
+    { nom: "Acceptabilité", e: etatJauge(j.acceptabilite.rompue, j.acceptabilite.indice < 30), valeur: `${Math.round(j.acceptabilite.indice)} / 100`, hint: "censure sous 20" },
+  ];
+  document.getElementById("gauges").innerHTML = items.map(i => `
+    <div class="gauge"><div class="head"><span class="name">${i.nom}</span><span class="pill ${i.e[0]}">${i.e[1]}</span></div>
+    <div class="value num">${i.valeur}</div><div class="hint">${i.hint} · ${r.annee}</div></div>`).join("");
+}
+
+function rendreVerdict(partie) {
+  const v = document.getElementById("verdict");
+  const p = partie.profil;
+  const detail = `<small>Dette ${fmt(p.detteFinale)} % · déficit ${fmt(-p.soldeFinal)} % · effort ${p.partRecettes === null ? "nul" : Math.round(p.partRecettes * 100) + " % recettes / " + Math.round((1 - p.partRecettes) * 100) + " % dépenses"}</small>`;
+  if (partie.fin.type === "terme") {
+    v.className = "verdict ok";
+    v.innerHTML = `Mandat mené à son terme en 2031. ${detail}`;
+  } else {
+    v.className = "verdict ko";
+    v.innerHTML = `Game over en ${partie.fin.annee} : ${partie.fin.motif}. ${detail}`;
+  }
+}
+
+function rendreGraphique(partie, tendanciel, objectifs) {
+  const largeur = document.getElementById("chart").clientWidth || 560;
+  const W = Math.max(300, Math.min(560, largeur)), H = W < 420 ? 220 : 240, ml = 34, mr = 14, mt = 12, mb = 26;
+  const joueur = partie.annees.map(a => a.resultat.dette);
+  const series = [tendanciel.map(r => r.dette), objectifs.map(r => r.dette), joueur];
+  const tous = series.flat().concat([millesime.initial.dette]);
+  const lo = Math.floor(Math.min(...tous) * 100 / 2) * 2, hi = Math.ceil(Math.max(...tous) * 100 / 2) * 2;
+  const xs = [millesime.initial.annee, ...ANNEES];
+  const x = an => ml + (an - xs[0]) / (xs.at(-1) - xs[0]) * (W - ml - mr);
+  const y = d => mt + (hi - d * 100) / (hi - lo) * (H - mt - mb);
+  const path = vals => [millesime.initial.dette, ...vals].map((d, k) => `${k ? "L" : "M"}${x(xs[k]).toFixed(1)},${y(d).toFixed(1)}`).join("");
+  let grid = "";
+  const pas = (hi - lo) > 10 ? 4 : 2;
+  for (let v = lo; v <= hi; v += pas) grid += `<line x1="${ml}" x2="${W - mr}" y1="${y(v / 100)}" y2="${y(v / 100)}" stroke="var(--line)"/><text x="${ml - 6}" y="${y(v / 100) + 4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--font-data)">${v}</text>`;
+  const ticks = xs.map(a => `<text x="${x(a)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--font-data)">${a}</text>`).join("");
+  const fin = partie.annees.at(-1).resultat;
+  const marque = partie.fin.type === "rupture"
+    ? `<circle cx="${x(fin.annee)}" cy="${y(fin.dette)}" r="6" fill="var(--ko)"/><text x="${x(fin.annee) - 9}" y="${y(fin.dette) - 10}" text-anchor="end" font-size="11" fill="var(--ko)" font-family="var(--font-data)">game over</text>`
+    : `<circle cx="${x(fin.annee)}" cy="${y(fin.dette)}" r="5" fill="var(--accent)"/>`;
+  document.getElementById("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trajectoires de dette publique en % du PIB, ${xs[0]} à ${xs.at(-1)}">
+    ${grid}${ticks}
+    <path d="${path(series[0])}" fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="6 5"/>
+    <path d="${path(series[1])}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="2 4"/>
+    <path d="${path(joueur)}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
+    ${marque}</svg>`;
+}
+
+function rendreTableau(partie) {
+  const lignes = partie.annees.map(({ resultat: r }) => `<tr>
+    <td class="num">${r.annee}</td>
+    <td class="num ${r.soldePublic < r.soldeObjectif ? "bad" : ""}">${fmt(r.soldePublic)}</td>
+    <td class="num">${fmt(r.soldeObjectif)}</td>
+    <td class="num">${fmt(r.dette)}</td>
+    <td class="num">${fmt(r.effetBrut, 2)}</td>
+    <td class="num">${fmt(r.effetNet, 2)}</td>
+    <td class="num ${r.ecartIG > 0 ? "bad" : ""}">${fmt(r.ecartIG, 2)}</td>
+    <td class="num">${fmt(r.croissanceReelle)}</td></tr>`).join("");
+  document.getElementById("table").innerHTML = `<thead><tr><th>Année</th><th>Solde</th><th>Objectif</th><th>Dette</th><th>Brut</th><th>Net</th><th>i − g</th><th>Croiss.</th></tr></thead><tbody>${lignes}</tbody>`;
+}
+
+function rendre() {
+  const mes = mesures();
+  const partie = M.jouerPartie({ millesime, mesures: mes });
+  const { objectifs } = M.trajectoires(millesime);
+  const tendanciel = M.simuler({ millesime });
+  for (const l of M.LEVIERS) {
+    const v = etat[l.id], o = document.getElementById("o-" + l.id);
+    o.textContent = md(v);
+    o.className = v > 0 ? "pos" : v < 0 ? "neg" : "";
+    document.getElementById("p-" + l.id).textContent = v === 0 ? "Aucune mesure" : `${v > 0 ? "Effort" : "Relâchement"} de ${parHab(v)} en 2031`;
+  }
+  const tot = f => M.LEVIERS.filter(l => l.famille === f).reduce((s, l) => s + etat[l.id], 0);
+  document.getElementById("tot-recettes").textContent = md(tot("recettes"));
+  document.getElementById("tot-depenses").textContent = md(tot("depenses"));
+  const total = tot("recettes") + tot("depenses");
+  const pib2031 = tendanciel.at(-1).pibNominal;
+  document.getElementById("summary").innerHTML = `<span>Effort total <b>${md(total)}</b></span><span>soit <b>${fmt(total / pib2031)} pt</b> de PIB</span><span><b>${parHab(total)}</b></span>`;
+  rendreVerdict(partie);
+  rendreJauges(partie);
+  rendreGraphique(partie, tendanciel, objectifs);
+  rendreTableau(partie);
+}
+
+const PLAN = { sante_ondam: 29, retraites: 24, niches: 26, collectivites: 17, impot_societes: 7, patrimoine: 10 };
+construireLeviers();
+document.getElementById("preset-plan").addEventListener("click", () => appliquer(PLAN));
+document.getElementById("preset-brutal").addEventListener("click", () => appliquer({ tva: 40, retraites: 30, masse_salariale: 25 }, true));
+document.getElementById("immediat").addEventListener("change", e => { immediat = e.target.checked; rendre(); });
+document.getElementById("reset").addEventListener("click", () => appliquer({}));
+rendre();
+let redim;
+addEventListener("resize", () => { clearTimeout(redim); redim = setTimeout(rendre, 150); });
+</script>

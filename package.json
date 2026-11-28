@@ -7,10 +7,12 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "simuler": "tsx src/cli.ts"
+    "simuler": "tsx src/cli.ts",
+    "proto": "node scripts/build-proto.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
+    "esbuild": "^0.28.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
