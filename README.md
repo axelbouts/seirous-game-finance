@@ -28,7 +28,11 @@ mesures du joueur → activité (multiplicateurs) → solde (dont conjoncturel) 
 | Économie | deux années de récession consécutives |
 | Acceptabilité | indice < 20 (censure) ; chaque nouvelle mesure coûte selon son montant, sa visibilité et la population touchée |
 
-Équilibrage figé par les tests : ne rien faire → game over ; plan progressif d'environ 3 pts de PIB → fin du mandat ; choc brutal → censure.
+### Vote du budget (`src/vote.ts`)
+
+Chaque année, le Parlement adopte si l'indice d'acceptabilité reste ≥ 32 après le vote ; sinon il amende en retirant d'abord les mesures les plus impopulaires (à revoter l'année suivante). Sous 32, il rejette tout (loi spéciale). Le joueur peut passer en force (49.3) : tout passe, contre 6 points de plus, et la censure tombe sous 20.
+
+Équilibrage figé par les tests : ne rien faire → sanction européenne ; plan progressif d'environ 110 Md€ en 2031 → adopté chaque année, fin du mandat ; choc de 70 Md€ → amendé, ou censure s'il est passé au 49.3.
 
 ## Données
 
@@ -46,9 +50,10 @@ Contrôles de calage dans les tests : le stock-flux 2027 recalculé retrouve cel
 npm install
 npm test          # dont le test de non-régression n° 1 (trajectoire officielle à ±0,1 pt)
 npm run typecheck
-npm run simuler   # trois parties types : passif, plan progressif, choc brutal
+npm run simuler   # parties types : passif, plan progressif, choc amendé, choc au 49.3
+npm run proto     # prototype web autonome : dist/budget-de-la-nation.html
 ```
 
 ## Pas encore dans le moteur
 
-Sous-leviers (niveaux 2-3), élasticités comportementales par levier, délais de montée en charge, effets distributifs (OpenFisca), cartes de réformes, vote parlementaire, tirage d'aléas.
+Sous-leviers (niveaux 2-3), élasticités comportementales par levier, délais de montée en charge, effets distributifs (OpenFisca), cartes de réformes, négociation au vote, tirage d'aléas.

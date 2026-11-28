@@ -27,14 +27,20 @@ describe("équilibrage", () => {
     expect(partie.annees).toHaveLength(5);
   });
 
-  it("un choc brutal (70 Md€ d'un coup) fait tomber le gouvernement", () => {
-    const partie = jouerPartie({
-      millesime,
-      mesures: [
-        { levier: "tva", montants: rampe([0, 40, 40, 40, 40]) },
-        { levier: "retraites", montants: rampe([0, 30, 30, 30, 30]) },
-      ],
-    });
+  const CHOC: Mesure[] = [
+    { levier: "tva", montants: rampe([0, 40, 40, 40, 40]) },
+    { levier: "retraites", montants: rampe([0, 30, 30, 30, 30]) },
+  ];
+
+  it("un choc brutal (70 Md€ d'un coup) est amendé par le Parlement", () => {
+    const partie = jouerPartie({ millesime, mesures: CHOC });
+    const vote2028 = partie.annees[1]!.vote;
+    expect(vote2028.issue).toBe("amende");
+    expect(vote2028.retire).toBeGreaterThan(10);
+  });
+
+  it("le même choc passé au 49.3 fait tomber le gouvernement", () => {
+    const partie = jouerPartie({ millesime, mesures: CHOC, decisions: { 2028: "forcer" } });
     expect(partie.fin).toMatchObject({ type: "rupture", annee: 2028, jauge: "acceptabilite" });
   });
 

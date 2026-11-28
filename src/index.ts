@@ -5,3 +5,4 @@ export { chargerMillesime, scenarioReference, type MillesimeJson } from "./mille
 export { simuler, soldePrimaireStabilisant, type EntreeSimulation } from "./moteur";
 export { trajectoires, type ModeReference } from "./moteur";
 export * from "./jauges";
+export * from "./vote";

@@ -2,6 +2,7 @@ import { levier } from "./leviers";
 import { simuler, type EntreeSimulation } from "./moteur";
 import { PARAMETRES_DEFAUT } from "./parametres";
 import type { LevierId, Mesure, ResultatAnnee } from "./types";
+import { coutDeltas, voterBudgets, type Decision, type ParametresAcceptabilite, type VoteAnnee } from "./vote";
 
 /**
  * Les 4 jauges en tension (spécification, section 6).
@@ -28,17 +29,7 @@ export interface ParametresJauges {
   /** Loi d'Okun : hausse du chômage par point de PIB perdu. */
   okun: number;
   chomageReference: number;
-  acceptabilite: {
-    initial: number;
-    /** Censure si l'indice passe sous ce seuil. */
-    seuilCensure: number;
-    /** Points perdus par Md€ de durcissement, à visibilité et part de population touchée maximales. */
-    coutParMd: number;
-    /** Un relâchement rapporte cette fraction du coût équivalent. */
-    gainRelachement: number;
-    /** Retour annuel vers l'état initial (oubli, lune de miel). */
-    retour: number;
-  };
+  acceptabilite: ParametresAcceptabilite;
 }
 
 export const PARAMETRES_JAUGES_DEFAUT: ParametresJauges = {
@@ -51,7 +42,7 @@ export const PARAMETRES_JAUGES_DEFAUT: ParametresJauges = {
   anneesRecession: 2,
   okun: 0.5,
   chomageReference: 0.077,
-  acceptabilite: { initial: 50, seuilCensure: 20, coutParMd: 1.0, gainRelachement: 0.5, retour: 0.3 },
+  acceptabilite: { initial: 50, seuilCensure: 20, coutParMd: 0.6, gainRelachement: 0.5, retour: 0.35, seuilAdoption: 32, coutForce: 6 },
 };
 
 export type IdJauge = "soutenabilite" | "europe" | "economie" | "acceptabilite";
@@ -65,6 +56,7 @@ export interface JaugesAnnee {
 
 export interface AnneeJeu {
   resultat: ResultatAnnee;
+  vote: VoteAnnee;
   jauges: JaugesAnnee;
 }
 
@@ -85,8 +77,15 @@ export interface Profil {
   ecartSoldeObjectif: number;
 }
 
+export interface EntreePartie extends EntreeSimulation {
+  /** Décision du joueur au moment du vote, par année (« accepter » par défaut). */
+  decisions?: Partial<Record<number, Decision>>;
+}
+
 export interface Partie {
   annees: AnneeJeu[];
+  /** Mesures réellement adoptées après les votes. */
+  mesuresAdoptees: Mesure[];
   fin: Fin;
   profil: Profil;
 }
@@ -95,22 +94,18 @@ function montant(m: Mesure, annee: number): number {
   return m.montants[annee] ?? 0;
 }
 
-/** Variation de l'indice d'acceptabilité due aux nouvelles mesures de l'année. */
-export function coutPolitique(mesures: Mesure[], annee: number, p: ParametresJauges["acceptabilite"]): number {
-  let cout = 0;
-  for (const m of mesures) {
-    const l = levier(m.levier);
-    const delta = montant(m, annee) - montant(m, annee - 1);
-    const poids = p.coutParMd * l.visibilite * Math.sqrt(l.touches);
-    cout += delta > 0 ? poids * delta : poids * p.gainRelachement * delta;
-  }
-  return cout;
+/** Coût politique des nouvelles mesures de l'année, sans vote (variation de niveau vs l'année précédente). */
+export function coutPolitique(mesures: Mesure[], annee: number, p: ParametresAcceptabilite): number {
+  const deltas: Partial<Record<LevierId, number>> = {};
+  for (const m of mesures) deltas[m.levier] = (deltas[m.levier] ?? 0) + montant(m, annee) - montant(m, annee - 1);
+  return coutDeltas(deltas, p);
 }
 
-/** Joue une partie complète : simulation, jauges, arrêt à la première rupture, profil. */
-export function jouerPartie(entree: EntreeSimulation, pj: ParametresJauges = PARAMETRES_JAUGES_DEFAUT): Partie {
-  const resultats = simuler(entree);
-  const mesures = entree.mesures ?? [];
+/** Joue une partie complète : votes, simulation des mesures adoptées, jauges, arrêt à la première rupture, profil. */
+export function jouerPartie(entree: EntreePartie, pj: ParametresJauges = PARAMETRES_JAUGES_DEFAUT): Partie {
+  const anneesMillesime = entree.millesime.annees.map((a) => a.annee);
+  const { mesuresEffectives, votes } = voterBudgets(entree.mesures ?? [], anneesMillesime, pj.acceptabilite, entree.decisions);
+  const resultats = simuler({ ...entree, mesures: mesuresEffectives });
   const annees: AnneeJeu[] = [];
   let fin: Fin = { type: "terme" };
   const semiElasticite = (entree.parametres ?? PARAMETRES_DEFAUT).semiElasticiteSolde;
@@ -119,9 +114,9 @@ export function jouerPartie(entree: EntreeSimulation, pj: ParametresJauges = PAR
   let soldeCorrigePrec = entree.millesime.initial.soldePublic;
   let deficitExcessifPrec = soldeCorrigePrec < -pj.seuilDeficit;
   let anneesRecession = 0;
-  let indice = pj.acceptabilite.initial;
 
-  for (const r of resultats) {
+  for (const [k, r] of resultats.entries()) {
+    const vote = votes[k]!;
     // Le solde corrigé neutralise l'effet récessif des mesures du joueur (proxy du solde structurel).
     const soldeCorrige = r.soldePublic - semiElasticite * r.ecartPib;
     if (deficitExcessifPrec) {
@@ -133,8 +128,7 @@ export function jouerPartie(entree: EntreeSimulation, pj: ParametresJauges = PAR
     deficitExcessifPrec = deficitExcessif;
     anneesDepassement = deficitExcessif && compteControle > pj.seuilCompteControle ? anneesDepassement + 1 : 0;
     anneesRecession = r.croissanceReelle < 0 ? anneesRecession + 1 : 0;
-    indice += pj.acceptabilite.retour * (pj.acceptabilite.initial - indice);
-    indice = Math.min(100, indice - coutPolitique(mesures, r.annee, pj.acceptabilite));
+    const indice = vote.indiceApres;
 
     const jauges: JaugesAnnee = {
       soutenabilite: { spread: r.spread, degradations: r.degradations, rompue: r.spread > pj.seuilSpread || r.degradations >= pj.degradationsMax },
@@ -152,7 +146,7 @@ export function jouerPartie(entree: EntreeSimulation, pj: ParametresJauges = PAR
       },
       acceptabilite: { indice, rompue: indice < pj.acceptabilite.seuilCensure },
     };
-    annees.push({ resultat: r, jauges });
+    annees.push({ resultat: r, vote, jauges });
 
     const rupture = motifRupture(jauges, pj);
     if (rupture) {
@@ -161,7 +155,7 @@ export function jouerPartie(entree: EntreeSimulation, pj: ParametresJauges = PAR
     }
   }
 
-  return { annees, fin, profil: profil(annees, mesures) };
+  return { annees, mesuresAdoptees: mesuresEffectives, fin, profil: profil(annees, mesuresEffectives) };
 }
 
 function motifRupture(j: JaugesAnnee, pj: ParametresJauges): { jauge: IdJauge; motif: string } | null {

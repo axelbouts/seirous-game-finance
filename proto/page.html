@@ -132,7 +132,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
       <div class="table-wrap">
         <table id="table" aria-label="Trajectoire annuelle"></table>
       </div>
-      <p class="note">Effet brut : ce que rapportent vos mesures sur le papier. Effet net : ce qu'il en reste après l'effet sur l'activité, les recettes et les intérêts. L'écart (i − g) compare le taux apparent de la dette et la croissance nominale : positif, la dette grossit d'elle-même.</p>
+      <p class="note">Vote : le Parlement adopte tant que l'acceptabilité reste au-dessus de 32 ; au-delà, il retire d'abord les mesures les plus impopulaires (montant retiré en Md€, à refaire voter l'année suivante). Sous 32, il rejette tout. Le 49.3 fait tout passer, mais coûte 6 points et la censure tombe sous 20. Effet brut : ce que rapportent vos mesures sur le papier. Effet net : ce qu'il en reste après l'effet sur l'activité, les recettes et les intérêts. L'écart (i − g) compare le taux apparent de la dette et la croissance nominale : positif, la dette grossit d'elle-même.</p>
     </div>
 
     <div class="panel">
@@ -161,6 +161,8 @@ const ANNEES = millesime.annees.map(a => a.annee);
 const POPULATION = 68.6e6;
 const etat = Object.fromEntries(M.LEVIERS.map(l => [l.id, 0]));
 let immediat = false;
+const decisions = {};
+const ISSUES = { adopte: "adopté", amende: "amendé", rejete: "rejeté", force: "49.3" };
 
 const fmt = (x, d = 1) => (x * 100).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const md = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toLocaleString("fr-FR") + " Md€";
@@ -194,6 +196,7 @@ function construireLeviers() {
 
 function appliquer(valeurs, choc = false) {
   immediat = choc;
+  for (const a of Object.keys(decisions)) delete decisions[a];
   document.getElementById("immediat").checked = choc;
   for (const l of M.LEVIERS) {
     etat[l.id] = valeurs[l.id] ?? 0;
@@ -211,7 +214,7 @@ function rendreJauges(partie) {
     { nom: "Soutenabilité", e: etatJauge(j.soutenabilite.rompue, r.degradations > 0 || r.spread > 0.012), valeur: `${fmt(r.spread, 2)} pt`, hint: `écart avec l'Allemagne · ${r.degradations} dégradation${r.degradations > 1 ? "s" : ""} de note` },
     { nom: "Cadre européen", e: etatJauge(j.europe.rompue, j.europe.avertissement), valeur: `${fmt(j.europe.compteControle, 1)} pt`, hint: "manque d'ajustement cumulé, seuil 0,6 pt" },
     { nom: "Économie", e: etatJauge(j.economie.rompue, r.croissanceReelle < 0.003), valeur: `${fmt(r.croissanceReelle)} %`, hint: `croissance · chômage ${fmt(j.economie.chomage)} %` },
-    { nom: "Acceptabilité", e: etatJauge(j.acceptabilite.rompue, j.acceptabilite.indice < 30), valeur: `${Math.round(j.acceptabilite.indice)} / 100`, hint: "censure sous 20" },
+    { nom: "Acceptabilité", e: etatJauge(j.acceptabilite.rompue, j.acceptabilite.indice < 32), valeur: `${Math.round(j.acceptabilite.indice)} / 100`, hint: "vote sous 32 · censure sous 20" },
   ];
   document.getElementById("gauges").innerHTML = items.map(i => `
     <div class="gauge"><div class="head"><span class="name">${i.nom}</span><span class="pill ${i.e[0]}">${i.e[1]}</span></div>
@@ -259,8 +262,10 @@ function rendreGraphique(partie, tendanciel, objectifs) {
 }
 
 function rendreTableau(partie) {
-  const lignes = partie.annees.map(({ resultat: r }) => `<tr>
+  const lignes = partie.annees.map(({ resultat: r, vote: v }) => `<tr>
     <td class="num">${r.annee}</td>
+    <td><span class="pill ${v.issue === "adopte" ? "ok" : v.issue === "rejete" ? "ko" : "warn"}" title="${v.retire > 0 ? md(-v.retire).replace("−", "") + " retirés par le Parlement" : ""}">${ISSUES[v.issue]}${v.retire > 0.05 ? " −" + Math.round(v.retire) : ""}</span></td>
+    <td><input type="checkbox" id="f-${r.annee}" data-annee="${r.annee}" ${decisions[r.annee] === "forcer" ? "checked" : ""} aria-label="Passer en force en ${r.annee}"></td>
     <td class="num ${r.soldePublic < r.soldeObjectif ? "bad" : ""}">${fmt(r.soldePublic)}</td>
     <td class="num">${fmt(r.soldeObjectif)}</td>
     <td class="num">${fmt(r.dette)}</td>
@@ -268,12 +273,12 @@ function rendreTableau(partie) {
     <td class="num">${fmt(r.effetNet, 2)}</td>
     <td class="num ${r.ecartIG > 0 ? "bad" : ""}">${fmt(r.ecartIG, 2)}</td>
     <td class="num">${fmt(r.croissanceReelle)}</td></tr>`).join("");
-  document.getElementById("table").innerHTML = `<thead><tr><th>Année</th><th>Solde</th><th>Objectif</th><th>Dette</th><th>Brut</th><th>Net</th><th>i − g</th><th>Croiss.</th></tr></thead><tbody>${lignes}</tbody>`;
+  document.getElementById("table").innerHTML = `<thead><tr><th>Année</th><th>Vote</th><th>49.3</th><th>Solde</th><th>Objectif</th><th>Dette</th><th>Brut</th><th>Net</th><th>i − g</th><th>Croiss.</th></tr></thead><tbody>${lignes}</tbody>`;
 }
 
 function rendre() {
   const mes = mesures();
-  const partie = M.jouerPartie({ millesime, mesures: mes });
+  const partie = M.jouerPartie({ millesime, mesures: mes, decisions });
   const { objectifs } = M.trajectoires(millesime);
   const tendanciel = M.simuler({ millesime });
   for (const l of M.LEVIERS) {
@@ -292,6 +297,11 @@ function rendre() {
   rendreJauges(partie);
   rendreGraphique(partie, tendanciel, objectifs);
   rendreTableau(partie);
+  document.querySelectorAll("#table input[data-annee]").forEach(c => c.addEventListener("change", e => {
+    const a = Number(e.target.dataset.annee);
+    if (e.target.checked) decisions[a] = "forcer"; else delete decisions[a];
+    rendre();
+  }));
 }
 
 const PLAN = { sante_ondam: 29, retraites: 24, niches: 26, collectivites: 17, impot_societes: 7, patrimoine: 10 };

@@ -8,10 +8,10 @@ const pts = (x: number) => (x * 100).toFixed(1).padStart(6);
 
 function afficher(titre: string, partie: Partie) {
   console.log(`\n${titre}`);
-  console.log("année  solde  objectif  dette  i−g  spread  notes  compte UE  croiss.  accept.");
-  for (const { resultat: r, jauges: j } of partie.annees) {
+  console.log("année  vote     solde  objectif  dette  i−g  spread  notes  compte UE  croiss.  accept.");
+  for (const { resultat: r, vote: v, jauges: j } of partie.annees) {
     console.log(
-      `${r.annee} ${pts(r.soldePublic)} ${pts(r.soldeObjectif)}  ${pts(r.dette)} ${pts(r.ecartIG)} ${pts(r.spread)}   ${r.degradations}   ${pts(j.europe.compteControle)}${j.europe.avertissement ? "!" : " "}  ${pts(r.croissanceReelle)}  ${j.acceptabilite.indice.toFixed(0).padStart(5)}`,
+      `${r.annee}  ${v.issue.padEnd(7)} ${pts(r.soldePublic)} ${pts(r.soldeObjectif)}  ${pts(r.dette)} ${pts(r.ecartIG)} ${pts(r.spread)}   ${r.degradations}   ${pts(j.europe.compteControle)}${j.europe.avertissement ? "!" : " "}  ${pts(r.croissanceReelle)}  ${j.acceptabilite.indice.toFixed(0).padStart(5)}`,
     );
   }
   const f = partie.fin;
@@ -30,7 +30,6 @@ const progressif: Mesure[] = [
 ];
 afficher("Plan progressif (94 Md€ en 2031)", jouerPartie({ millesime, mesures: progressif }));
 
-afficher(
-  "Choc brutal en 2028 (TVA +40 Md€, retraites −30 Md€)",
-  jouerPartie({ millesime, mesures: [{ levier: "tva", montants: rampe([0, 40, 40, 40, 40]) }, { levier: "retraites", montants: rampe([0, 30, 30, 30, 30]) }] }),
-);
+const choc: Mesure[] = [{ levier: "tva", montants: rampe([0, 40, 40, 40, 40]) }, { levier: "retraites", montants: rampe([0, 30, 30, 30, 30]) }];
+afficher("Choc brutal en 2028 (TVA +40 Md€, retraites −30 Md€), amendements acceptés", jouerPartie({ millesime, mesures: choc }));
+afficher("Le même choc passé au 49.3", jouerPartie({ millesime, mesures: choc, decisions: { 2028: "forcer" } }));
