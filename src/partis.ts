@@ -44,7 +44,7 @@ export const PARTIS: readonly Parti[] = [
     nom: "La France insoumise",
     source: "Programme du Nouveau Front populaire (juin 2024) et L'Avenir en commun",
     propositions: [
-      { texte: "Ramener l'âge légal de départ à 60 ans", reglage: "age_legal", valeur: 62, approximation: "le jeu ne descend pas sous 62 ans (âge actuel : 62 ans et 9 mois, réforme de 2023 suspendue)" },
+      { texte: "Ramener l'âge légal de départ à 60 ans", reglage: "age_legal", valeur: 60 },
       { texte: "Rétablir un impôt sur la fortune renforcé", reglage: "taxe_tres_hauts_patrimoines", valeur: 2, approximation: "modélisé par l'impôt plancher de 2 %, à l'assiette plus étroite qu'un ISF" },
       { texte: "Supprimer la flat tax et imposer les revenus du capital au barème", reglage: "ir_pfu", valeur: 25, approximation: "modélisé par un taux forfaitaire de 25 %" },
       { texte: "Revaloriser le point d'indice des fonctionnaires d'environ 10 %", reglage: "point_indice", valeur: 2, approximation: "+2 points par an au-dessus de la tendance" },

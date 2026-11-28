@@ -33,6 +33,7 @@ export function consigneTraduction(texte: string, annee: number, courants: Parti
       max: r.max,
       pas: r.pas,
       reference: r.reference,
+      zone_documentee: r.zone,
       actuel: courants[r.id] ?? r.reference,
       mode: r.mode === "rythme" ? "évolution annuelle (s'ajoute chaque année)" : "niveau (s'applique l'année choisie)",
       base: r.base,
@@ -44,6 +45,7 @@ Il décrit une mesure en langage naturel. Ta seule tâche : la TRADUIRE en nouve
 Règles :
 - N'utilise que les leviers du catalogue, avec des valeurs comprises entre min et max. Préfère le réglage le plus précis (une niche, une tranche, une prestation) au réglage d'ensemble.
 - "valeur" est la NOUVELLE position absolue du réglage, en partant de sa position "actuel" (une mesure qui s'ajoute à l'existant part de "actuel").
+- Les valeurs hors de "zone_documentee" sont permises (mesures disruptives) : traduis fidèlement l'ampleur demandée, et signale dans "limites" que le jeu applique alors un rendement réduit, faute de chiffrage publié.
 - Si la mesure n'a pas d'équivalent exact, choisis l'approximation la plus proche et explique ce qu'elle simplifie dans "limites".
 - Si rien dans le catalogue ne s'en approche, renvoie "changements": [] et explique pourquoi dans "hors_catalogue".
 - Pour une mesure chiffrée par le joueur en euros, convertis avec les bases indiquées.

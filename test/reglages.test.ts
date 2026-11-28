@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LEVIERS, mesuresDepuisHistorique, mesuresDepuisReglages, montantsParSousLevier, reglage, REGLAGES, reglagesDuLevier } from "../src";
+import { ATTENUATION_HORS_ZONE, horsZone, LEVIERS, mesuresDepuisHistorique, mesuresDepuisReglages, montantEcart, montantsParSousLevier, reglage, REGLAGES, reglagesDuLevier } from "../src";
 import { annees } from "./outils";
 
 const en2031 = (m: ReturnType<typeof mesuresDepuisReglages>) => m[0]!.montants[2031]!;
@@ -45,6 +45,41 @@ describe("réglages en unités de politique publique", () => {
     expect(reglage("regalien").sens).toBe(-1);
   });
 
+});
+
+describe("plages libres et zone documentée", () => {
+  it("chaque réglage a une zone documentée incluse dans sa plage, la référence dedans", () => {
+    for (const r of REGLAGES) {
+      expect(r.zone[0]).toBeGreaterThanOrEqual(r.min);
+      expect(r.zone[1]).toBeLessThanOrEqual(r.max);
+      expect(r.reference).toBeGreaterThanOrEqual(r.zone[0]);
+      expect(r.reference).toBeLessThanOrEqual(r.zone[1]);
+    }
+  });
+
+  it("les propositions des partis tiennent dans les plages (âge légal à 60 ans possible)", () => {
+    expect(reglage("age_legal").min).toBeLessThanOrEqual(60);
+  });
+
+  it("dans la zone, le rendement est linéaire", () => {
+    const [m] = mesuresDepuisReglages({ tva: 25 }, annees, "immediate");
+    expect(m!.montants[2027]).toBeCloseTo(35, 9);
+  });
+
+  it("hors zone, une recette ne rapporte que la moitié par unité supplémentaire", () => {
+    expect(horsZone(reglage("tva"), 30)).toBe(true);
+    const [m] = mesuresDepuisReglages({ tva: 30 }, annees, "immediate");
+    expect(m!.montants[2027]).toBeCloseTo(35 + 5 * 7 * ATTENUATION_HORS_ZONE, 9);
+  });
+
+  it("une dépense reste linéaire hors zone", () => {
+    expect(montantEcart(reglage("age_legal"), 60)).toBeCloseTo(-2.75 * 9, 9);
+  });
+
+  it("l'atténuation joue aussi vers le bas pour une recette", () => {
+    // TVA à 10 % : 3 points de zone (20 → 17) puis 7 points hors zone.
+    expect(montantEcart(reglage("tva"), 10)).toBeCloseTo((-3 - 7 * ATTENUATION_HORS_ZONE) * 7, 9);
+  });
 });
 
 describe("niveau 2 : sous-leviers", () => {

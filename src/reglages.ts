@@ -1,3 +1,4 @@
+import { levier } from "./leviers";
 import type { LevierId, Mesure } from "./types";
 
 /**
@@ -38,15 +39,22 @@ export interface Reglage {
   delai?: number;
   /** Base de calcul du rendement, affichable au joueur. */
   base: string;
+  /**
+   * Zone documentée : plage où le rendement s'appuie sur des chiffrages publiés. Au-delà, pour une
+   * recette, chaque unité supplémentaire ne rapporte qu'une fraction (`ATTENUATION_HORS_ZONE`) du
+   * rendement, pour tenir compte des comportements (évasion, exil, moindre consommation).
+   */
+  zone: [number, number];
   statut: "source officielle" | "ordre de grandeur v0" | "estimation à sourcer" | "très incertain";
 }
 
-type R = Omit<Reglage, "statut"> & { statut?: Reglage["statut"] };
-const v0 = (r: R): Reglage => ({ statut: "ordre de grandeur v0", ...r });
-const n2 = (r: R): Reglage => ({ statut: "estimation à sourcer", ...r });
-const off = (r: R): Reglage => ({ statut: "source officielle", ...r });
+type SansZone = Omit<Reglage, "zone">;
+type R = Omit<Reglage, "statut" | "zone"> & { statut?: Reglage["statut"] };
+const v0 = (r: R): SansZone => ({ statut: "ordre de grandeur v0", ...r });
+const n2 = (r: R): SansZone => ({ statut: "estimation à sourcer", ...r });
+const off = (r: R): SansZone => ({ statut: "source officielle", ...r });
 
-export const REGLAGES: readonly Reglage[] = [
+const CATALOGUE: SansZone[] = [
   // ——— Impôt sur le revenu
   v0({ id: "impot_revenu", levier: "impot_revenu", libelle: "Taux du barème de l'impôt sur le revenu", unite: "pt", min: -3, max: 3, pas: 0.5, reference: 0, rendement: 5, sens: 1, mode: "niveau", base: "≈ 5 Md€ par point ajouté à chaque tranche (IR 2027 : 102,5 Md€)" }),
   n2({ id: "ir_tranche_haute", levier: "impot_revenu", libelle: "Taux de la tranche la plus haute", unite: "%", min: 41, max: 60, pas: 1, reference: 45, rendement: 0.25, sens: 1, mode: "niveau", base: "≈ 0,25 Md€ par point, après réaction des hauts revenus" }),
@@ -105,7 +113,86 @@ export const REGLAGES: readonly Reglage[] = [
   n2({ id: "aides_entreprises", levier: "aides_transferts", libelle: "Réduction des aides budgétaires aux entreprises", unite: "%", min: 0, max: 30, pas: 5, reference: 0, rendement: 0.35, sens: 1, mode: "niveau", base: "aides budgétaires hors niches ≈ 35 Md€" }),
 ];
 
+/**
+ * Plages élargies pour laisser place aux propositions des partis et aux mesures disruptives.
+ * L'ancienne plage du catalogue devient la zone documentée.
+ */
+const PLAGES_LIBRES: Record<string, [number, number]> = {
+  impot_revenu: [-10, 10],
+  ir_tranche_haute: [30, 90],
+  ir_indexation_bareme: [-3, 5],
+  ir_abattement_retraites: [0, 6000],
+  ir_quotient_familial: [0, 4000],
+  ir_pfu: [0, 45],
+  tva: [10, 30],
+  tva_intermediaire: [0, 25],
+  tva_reduit: [0, 20],
+  impot_societes: [0, 50],
+  is_surtaxe: [0, 100],
+  is_cir: [0, 60],
+  csg_cotisations: [0, 20],
+  csg_capital: [0, 25],
+  csg_retraites: [0, 15],
+  allegements_cotisations: [-50, 100],
+  patrimoine: [-100, 300],
+  taxe_tres_hauts_patrimoines: [0, 5],
+  taxe_fonciere: [-50, 50],
+  niches: [-50, 100],
+  niche_emploi_domicile: [0, 100],
+  niche_heures_sup: [-100, 100],
+  fiscalite_ecologique: [0, 300],
+  niches_fossiles: [0, 100],
+  retraites: [-3, 5],
+  age_legal: [60, 70],
+  retraites_aisees: [0, 5],
+  sante_ondam: [-2, 8],
+  franchises_medicales: [0, 10],
+  prix_medicaments: [0, 10],
+  jours_carence: [0, 10],
+  masse_salariale: [-5, 5],
+  point_indice: [-5, 5],
+  collectivites: [-2, 8],
+  dotations_collectivites: [-10, 5],
+  regalien: [-5, 10],
+  defense: [-5, 15],
+  education: [-5, 5],
+  aides_transferts: [-3, 6],
+  aides_logement: [-3, 10],
+  duree_chomage: [6, 36],
+  minima_sociaux: [-20, 50],
+  aides_entreprises: [0, 100],
+};
+
+/** Fraction du rendement d'une recette au-delà de la zone documentée (hypothèse de prudence). */
+export const ATTENUATION_HORS_ZONE = 0.5;
+
+export const REGLAGES: readonly Reglage[] = CATALOGUE.map((r) => {
+  const [min, max] = PLAGES_LIBRES[r.id] ?? [r.min, r.max];
+  return { ...r, zone: [r.min, r.max] as [number, number], min: Math.min(min, r.min), max: Math.max(max, r.max) };
+});
+
 const INDEX = new Map(REGLAGES.map((r) => [r.id, r]));
+
+/** La valeur sort-elle des chiffrages publiés ? */
+export function horsZone(r: Reglage, valeur: number): boolean {
+  return valeur < r.zone[0] || valeur > r.zone[1];
+}
+
+/**
+ * Écart à la référence converti en Md€ (sans le sens) : linéaire dans la zone documentée ;
+ * au-delà, atténué pour les recettes (les dépenses restent linéaires).
+ */
+export function montantEcart(r: Reglage, valeur: number): number {
+  const attenuation = levier(r.levier).famille === "recettes" ? ATTENUATION_HORS_ZONE : 1;
+  const ref = r.reference;
+  if (valeur === ref) return 0;
+  const haut = valeur > ref;
+  const taux = haut && r.rendementHausse !== undefined ? r.rendementHausse : r.rendement;
+  const borne = haut ? Math.max(ref, r.zone[1]) : Math.min(ref, r.zone[0]);
+  const dansZone = haut ? Math.min(valeur, borne) - ref : Math.max(valeur, borne) - ref;
+  const horsZoneEcart = valeur - ref - dansZone;
+  return (dansZone + horsZoneEcart * attenuation) * taux;
+}
 
 export function reglage(id: string): Reglage {
   const r = INDEX.get(id);
@@ -151,8 +238,7 @@ export function montantsParSousLevier(historique: Historique, annees: number[]):
     const montants: Record<number, number> = {};
     for (const a of annees) {
       const v = parAnnee[a]![r.id] ?? r.reference;
-      const taux = v > r.reference && r.rendementHausse !== undefined ? r.rendementHausse : r.rendement;
-      const ecart = (v - r.reference) * taux * r.sens;
+      const ecart = montantEcart(r, v) * r.sens;
       if (r.mode === "rythme") {
         cumul += ecart;
         montants[a] = arrondi(cumul);

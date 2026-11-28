@@ -38,6 +38,8 @@ Chaque année, le Parlement adopte si l'indice d'acceptabilité reste ≥ 32 apr
 
 Deux niveaux de zoom : 13 réglages principaux (un par levier) et 29 sous-leviers ciblés (abattement des retraités, quotient familial, taux réduits de TVA, CIR, âge légal, franchises médicales, durée d'indemnisation chômage…), soit 42 réglages. Les sous-leviers d'un même levier s'additionnent avant le moteur. Certains montent en charge sur plusieurs années (`delai`). Chaque réglage porte un `statut` : « ordre de grandeur v0 », « estimation à sourcer » ou « très incertain ».
 
+**Plages libres et zone documentée.** Chaque réglage a une plage large (âge légal 60-70 ans, TVA 10-30 %, IS 0-50 %, suppression totale de dispositifs…) pour laisser place aux propositions des partis et aux mesures disruptives. La zone documentée correspond aux chiffrages publiés : dedans, le rendement est linéaire ; au-delà, une recette ne rapporte que la moitié par unité supplémentaire (`ATTENUATION_HORS_ZONE`, hypothèse de prudence sur les comportements), une dépense reste linéaire. L'interface le signale.
+
 Le joueur règle des paramètres concrets (taux de TVA, de CSG, d'IS, indexation des pensions, progression de l'ONDAM, effectifs publics…), convertis en Md€ par un rendement moyen par unité. Deux modes : **niveau** (un taux, effet identique chaque année) et **rythme** (une évolution annuelle, effet cumulatif). Rendements statiques : ordres de grandeur à faire valider.
 
 ### Aléas (`src/aleas.ts`)

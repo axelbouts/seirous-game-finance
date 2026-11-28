@@ -24,13 +24,13 @@ describe("mesures en langage naturel", () => {
   it("borne, arrondit au pas et écarte les leviers inconnus", () => {
     const t = validerTraduction({
       changements: [
-        { levier: "tva", valeur: 40 },
+        { levier: "tva", valeur: 45 },
         { levier: "csg_cotisations", valeur: 9.73 },
         { levier: "impot_sur_la_lune", valeur: 3 },
         { levier: "niches", valeur: "beaucoup" },
       ],
     });
-    expect(t.changements.find((c) => c.levier === "tva")!.valeur).toBe(25);
+    expect(t.changements.find((c) => c.levier === "tva")!.valeur).toBe(30);
     expect(t.changements.find((c) => c.levier === "csg_cotisations")!.valeur).toBe(9.7);
     expect(t.changements).toHaveLength(2);
     expect(t.ecartes).toHaveLength(3);
