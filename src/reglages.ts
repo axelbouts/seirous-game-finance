@@ -1,19 +1,24 @@
 import type { LevierId, Mesure } from "./types";
 
 /**
- * Réglages en unités de politique publique (taux, indexation, rythme de dépense) convertis en Md€.
+ * Réglages en unités de politique publique, en deux niveaux de zoom (spécification, section 4) :
+ * - niveau 1 : un réglage principal par levier (son `id` est celui du levier) ;
+ * - niveau 2 : des sous-leviers rattachés au même levier, dont les effets s'additionnent.
  *
- * - « niveau » : le réglage s'applique chaque année au même niveau (ex. taux de TVA) ;
- *   montant = (valeur − référence) × rendement × sens.
- * - « rythme » : le réglage porte sur une évolution annuelle (ex. progression de l'ONDAM) ;
- *   l'écart se cumule : montant de l'année k (k = 1 à 5) = (valeur − référence) × rendement × sens × k.
+ * Modes :
+ * - « niveau » : le réglage s'applique l'année où il est choisi (un taux) ;
+ *   montant = (valeur − référence) × rendement × sens, atteint en `delai` années ;
+ * - « rythme » : le réglage porte sur une évolution annuelle ; les écarts se cumulent.
  *
- * Rendements : ordres de grandeur statiques, à valider par le comité scientifique (ils ne
- * tiennent pas encore compte des comportements, sauf mention).
+ * Rendements : ordres de grandeur statiques. `statut` dit d'où vient le chiffre ; tout ce qui est
+ * « estimation à sourcer » doit être remplacé par un chiffrage public (Voies et moyens, Trésor,
+ * IPP, OpenFisca) avant diffusion.
  */
 export type ModeReglage = "niveau" | "rythme";
 
 export interface Reglage {
+  /** Identifiant du sous-levier ; égal à `levier` pour le réglage principal. */
+  id: string;
   levier: LevierId;
   libelle: string;
   unite: string;
@@ -24,58 +29,170 @@ export interface Reglage {
   reference: number;
   /** Md€ par unité d'écart à la référence (et par année de cumul en mode rythme). */
   rendement: number;
-  /** +1 si augmenter la valeur améliore le solde (hausse d'impôt), −1 sinon (hausse de dépense). */
+  /** +1 si augmenter la valeur améliore le solde (hausse d'impôt), −1 sinon. */
   sens: 1 | -1;
   mode: ModeReglage;
+  /** Années pour atteindre le plein effet (mode niveau), 1 par défaut. */
+  delai?: number;
   /** Base de calcul du rendement, affichable au joueur. */
   base: string;
+  statut: "ordre de grandeur v0" | "estimation à sourcer" | "très incertain";
 }
 
+type R = Omit<Reglage, "statut"> & { statut?: Reglage["statut"] };
+const v0 = (r: R): Reglage => ({ statut: "ordre de grandeur v0", ...r });
+const n2 = (r: R): Reglage => ({ statut: "estimation à sourcer", ...r });
+
 export const REGLAGES: readonly Reglage[] = [
-  { levier: "impot_revenu", libelle: "Taux du barème de l'impôt sur le revenu", unite: "pt", min: -3, max: 3, pas: 0.5, reference: 0, rendement: 5, sens: 1, mode: "niveau", base: "≈ 5 Md€ par point ajouté à chaque tranche (IR 2027 : 102,5 Md€)" },
-  { levier: "tva", libelle: "Taux normal de TVA", unite: "%", min: 17, max: 25, pas: 0.5, reference: 20, rendement: 7, sens: 1, mode: "niveau", base: "≈ 7 Md€ par point de taux normal" },
-  { levier: "impot_societes", libelle: "Taux normal de l'impôt sur les sociétés", unite: "%", min: 15, max: 33, pas: 1, reference: 25, rendement: 2, sens: 1, mode: "niveau", base: "≈ 2 Md€ par point, après effets de base (IS 2027 : 58,5 Md€)" },
-  { levier: "csg_cotisations", libelle: "Taux de CSG sur les revenus d'activité", unite: "%", min: 7.2, max: 11.2, pas: 0.1, reference: 9.2, rendement: 14, sens: 1, mode: "niveau", base: "≈ 14 Md€ par point de CSG" },
-  { levier: "patrimoine", libelle: "Droits de succession et de donation", unite: "% du produit", min: -50, max: 100, pas: 5, reference: 0, rendement: 0.2, sens: 1, mode: "niveau", base: "produit actuel ≈ 20 Md€" },
-  { levier: "niches", libelle: "Rabot sur les principales niches fiscales", unite: "%", min: -10, max: 40, pas: 5, reference: 0, rendement: 0.6, sens: 1, mode: "niveau", base: "les 30 plus coûteuses ≈ 60 Md€" },
-  { levier: "fiscalite_ecologique", libelle: "Taxe carbone", unite: "€/tCO₂", min: 0, max: 150, pas: 5, reference: 45, rendement: 0.25, sens: 1, mode: "niveau", base: "≈ 0,25 Md€ par €/t, gelée à 44,6 €/t depuis 2018" },
-  { levier: "retraites", libelle: "Sous-indexation des pensions sur l'inflation", unite: "pt/an", min: -1, max: 2, pas: 0.25, reference: 0, rendement: 3.6, sens: 1, mode: "rythme", base: "≈ 3,6 Md€ par point et par an (pensions ≈ 363 Md€)" },
-  { levier: "sante_ondam", libelle: "Progression de l'ONDAM", unite: "%/an", min: 1, max: 4.5, pas: 0.1, reference: 2.9, rendement: 2.8, sens: -1, mode: "rythme", base: "≈ 2,8 Md€ par point et par an (ONDAM 2027 : 279 Md€) ; référence = croissance du PIB en valeur" },
-  { levier: "masse_salariale", libelle: "Évolution des effectifs publics", unite: "%/an", min: -2, max: 1, pas: 0.25, reference: 0, rendement: 3.8, sens: -1, mode: "rythme", base: "≈ 3,8 Md€ et 57 000 postes par point et par an" },
-  { levier: "collectivites", libelle: "Progression des dépenses locales", unite: "%/an", min: 1, max: 4, pas: 0.1, reference: 2.9, rendement: 3.3, sens: -1, mode: "rythme", base: "≈ 3,3 Md€ par point et par an (dépenses locales ≈ 330 Md€)" },
-  { levier: "regalien", libelle: "Budgets régaliens et éducation, en volume", unite: "%/an", min: -2, max: 4, pas: 0.25, reference: 0, rendement: 2.2, sens: -1, mode: "rythme", base: "≈ 2,2 Md€ par point et par an (défense, sécurité, justice, éducation, recherche ≈ 220 Md€)" },
-  { levier: "aides_transferts", libelle: "Sous-indexation des prestations hors retraites", unite: "pt/an", min: -1, max: 3, pas: 0.25, reference: 0, rendement: 1.3, sens: 1, mode: "rythme", base: "≈ 1,3 Md€ par point et par an (famille, logement, minima, chômage)" },
+  // ——— Impôt sur le revenu
+  v0({ id: "impot_revenu", levier: "impot_revenu", libelle: "Taux du barème de l'impôt sur le revenu", unite: "pt", min: -3, max: 3, pas: 0.5, reference: 0, rendement: 5, sens: 1, mode: "niveau", base: "≈ 5 Md€ par point ajouté à chaque tranche (IR 2027 : 102,5 Md€)" }),
+  n2({ id: "ir_tranche_haute", levier: "impot_revenu", libelle: "Taux de la tranche la plus haute", unite: "%", min: 41, max: 60, pas: 1, reference: 45, rendement: 0.25, sens: 1, mode: "niveau", base: "≈ 0,25 Md€ par point, après réaction des hauts revenus" }),
+  n2({ id: "ir_abattement_retraites", levier: "impot_revenu", libelle: "Abattement sur les pensions de retraite", unite: "%", min: 0, max: 10, pas: 1, reference: 10, rendement: 0.45, sens: -1, mode: "niveau", base: "coût de l'abattement de 10 % ≈ 4,5 Md€" }),
+  n2({ id: "ir_quotient_familial", levier: "impot_revenu", libelle: "Plafond du quotient familial par demi-part", unite: "€", min: 1000, max: 2500, pas: 50, reference: 1800, rendement: 0.002, sens: -1, mode: "niveau", base: "≈ 0,2 Md€ par tranche de 100 € de plafond" }),
+  n2({ id: "ir_pfu", levier: "impot_revenu", libelle: "Taux d'impôt du prélèvement forfaitaire unique (flat tax)", unite: "%", min: 10, max: 25, pas: 0.5, reference: 12.8, rendement: 0.4, sens: 1, mode: "niveau", base: "≈ 0,4 Md€ par point, revenus du capital, après comportements" }),
+  // ——— TVA
+  v0({ id: "tva", levier: "tva", libelle: "Taux normal de TVA", unite: "%", min: 17, max: 25, pas: 0.5, reference: 20, rendement: 7, sens: 1, mode: "niveau", base: "≈ 7 Md€ par point de taux normal" }),
+  n2({ id: "tva_intermediaire", levier: "tva", libelle: "Taux intermédiaire de TVA (restauration, travaux, transports)", unite: "%", min: 7, max: 20, pas: 0.5, reference: 10, rendement: 1.7, sens: 1, mode: "niveau", base: "≈ 1,7 Md€ par point" }),
+  n2({ id: "tva_reduit", levier: "tva", libelle: "Taux réduit de TVA (alimentation, énergie)", unite: "%", min: 5, max: 10, pas: 0.5, reference: 5.5, rendement: 2.3, sens: 1, mode: "niveau", base: "≈ 2,3 Md€ par point" }),
+  // ——— Impôt sur les sociétés
+  v0({ id: "impot_societes", levier: "impot_societes", libelle: "Taux normal de l'impôt sur les sociétés", unite: "%", min: 15, max: 33, pas: 1, reference: 25, rendement: 2, sens: 1, mode: "niveau", base: "≈ 2 Md€ par point, après effets de base (IS 2027 : 58,5 Md€)" }),
+  n2({ id: "is_surtaxe", levier: "impot_societes", libelle: "Surtaxe sur l'IS des grandes entreprises", unite: "% de l'IS", min: 0, max: 40, pas: 5, reference: 0, rendement: 0.25, sens: 1, mode: "niveau", base: "IS des entreprises de plus de 1 Md€ de chiffre d'affaires ≈ 25 Md€" }),
+  n2({ id: "is_cir", levier: "impot_societes", libelle: "Taux du crédit d'impôt recherche", unite: "%", min: 0, max: 30, pas: 1, reference: 30, rendement: 0.25, sens: -1, mode: "niveau", base: "coût du CIR ≈ 7,5 Md€" }),
+  // ——— CSG et cotisations
+  v0({ id: "csg_cotisations", levier: "csg_cotisations", libelle: "Taux de CSG sur les revenus d'activité", unite: "%", min: 7.2, max: 11.2, pas: 0.1, reference: 9.2, rendement: 14, sens: 1, mode: "niveau", base: "≈ 14 Md€ par point de CSG" }),
+  n2({ id: "csg_capital", levier: "csg_cotisations", libelle: "Taux de CSG sur les revenus du capital", unite: "%", min: 9.2, max: 13.6, pas: 0.1, reference: 10.6, rendement: 1, sens: 1, mode: "niveau", base: "≈ 1 Md€ par point" }),
+  n2({ id: "csg_retraites", levier: "csg_cotisations", libelle: "Taux plein de CSG des retraités", unite: "%", min: 6.6, max: 9.2, pas: 0.1, reference: 8.3, rendement: 2.3, sens: 1, mode: "niveau", base: "≈ 2,3 Md€ par point (pensions au taux plein)" }),
+  n2({ id: "allegements_cotisations", levier: "csg_cotisations", libelle: "Rabot sur les allègements de cotisations patronales", unite: "%", min: -10, max: 40, pas: 5, reference: 0, rendement: 0.78, sens: 1, mode: "niveau", base: "allègements généraux ≈ 78 Md€ ; effet sur l'emploi non modélisé" }),
+  // ——— Patrimoine
+  v0({ id: "patrimoine", levier: "patrimoine", libelle: "Droits de succession et de donation", unite: "% du produit", min: -50, max: 100, pas: 5, reference: 0, rendement: 0.2, sens: 1, mode: "niveau", base: "produit actuel ≈ 20 Md€" }),
+  n2({ id: "taxe_tres_hauts_patrimoines", levier: "patrimoine", libelle: "Impôt plancher sur les patrimoines de plus de 100 M€", unite: "%", min: 0, max: 2, pas: 0.25, reference: 0, rendement: 3, sens: 1, mode: "niveau", base: "≈ 3 Md€ par point : chiffrages publics de 5 à 20 Md€ à 2 % selon l'exil supposé", statut: "très incertain" }),
+  n2({ id: "taxe_fonciere", levier: "patrimoine", libelle: "Taxe foncière : revalorisation des valeurs locatives", unite: "%", min: -10, max: 20, pas: 1, reference: 0, rendement: 0.45, sens: 1, mode: "niveau", base: "taxe foncière ≈ 45 Md€, perçue par les collectivités" }),
+  // ——— Niches
+  v0({ id: "niches", levier: "niches", libelle: "Rabot sur les principales niches fiscales", unite: "%", min: -10, max: 40, pas: 5, reference: 0, rendement: 0.6, sens: 1, mode: "niveau", base: "les 30 plus coûteuses ≈ 60 Md€" }),
+  n2({ id: "niche_emploi_domicile", levier: "niches", libelle: "Réduction du crédit d'impôt pour l'emploi à domicile", unite: "%", min: 0, max: 50, pas: 5, reference: 0, rendement: 0.065, sens: 1, mode: "niveau", base: "coût ≈ 6,5 Md€" }),
+  n2({ id: "niche_heures_sup", levier: "niches", libelle: "Suppression de l'exonération des heures supplémentaires", unite: "%", min: 0, max: 100, pas: 10, reference: 0, rendement: 0.03, sens: 1, mode: "niveau", base: "coût fiscal et social ≈ 3 Md€" }),
+  // ——— Fiscalité écologique
+  v0({ id: "fiscalite_ecologique", levier: "fiscalite_ecologique", libelle: "Taxe carbone", unite: "€/tCO₂", min: 0, max: 150, pas: 5, reference: 45, rendement: 0.25, sens: 1, mode: "niveau", base: "≈ 0,25 Md€ par €/t, gelée à 44,6 €/t depuis 2018" }),
+  n2({ id: "gazole_essence", levier: "fiscalite_ecologique", libelle: "Rattrapage de la taxe sur le gazole sur celle de l'essence", unite: "c€/L", min: 0, max: 15, pas: 1, reference: 0, rendement: 0.35, sens: 1, mode: "niveau", base: "≈ 35 milliards de litres de gazole par an" }),
+  // ——— Retraites
+  v0({ id: "retraites", levier: "retraites", libelle: "Sous-indexation des pensions sur l'inflation", unite: "pt/an", min: -1, max: 2, pas: 0.25, reference: 0, rendement: 3.6, sens: 1, mode: "rythme", base: "≈ 3,6 Md€ par point et par an (pensions ≈ 363 Md€)" }),
+  n2({ id: "age_legal", levier: "retraites", libelle: "Âge légal de départ", unite: "ans", min: 62, max: 66, pas: 0.25, reference: 64, rendement: 9, sens: 1, mode: "niveau", delai: 4, base: "≈ 9 Md€ par année d'âge à plein effet, atteint en 4 ans" }),
+  n2({ id: "retraites_aisees", levier: "retraites", libelle: "Sous-indexation des pensions au-dessus de 2 000 € par mois", unite: "pt/an", min: 0, max: 3, pas: 0.25, reference: 0, rendement: 1.4, sens: 1, mode: "rythme", base: "≈ 40 % de la masse des pensions" }),
+  // ——— Santé
+  v0({ id: "sante_ondam", levier: "sante_ondam", libelle: "Progression de l'ONDAM", unite: "%/an", min: 1, max: 4.5, pas: 0.1, reference: 2.9, rendement: 2.8, sens: -1, mode: "rythme", base: "≈ 2,8 Md€ par point et par an (ONDAM 2027 : 279 Md€) ; référence = croissance du PIB en valeur" }),
+  n2({ id: "franchises_medicales", levier: "sante_ondam", libelle: "Franchise médicale par boîte de médicaments", unite: "€", min: 0, max: 3, pas: 0.5, reference: 1, rendement: 0.8, sens: 1, mode: "niveau", base: "le doublement de 2024 (0,50 € → 1 €) ≈ 0,8 Md€" }),
+  n2({ id: "prix_medicaments", levier: "sante_ondam", libelle: "Baisse annuelle des prix des médicaments remboursés", unite: "%/an", min: 0, max: 5, pas: 0.5, reference: 0, rendement: 0.25, sens: 1, mode: "rythme", base: "médicaments remboursés ≈ 25 Md€" }),
+  n2({ id: "jours_carence", levier: "sante_ondam", libelle: "Jours de carence des arrêts maladie", unite: "jours", min: 0, max: 7, pas: 1, reference: 3, rendement: 0.25, sens: 1, mode: "niveau", base: "≈ 0,25 Md€ par jour de carence" }),
+  // ——— Masse salariale
+  v0({ id: "masse_salariale", levier: "masse_salariale", libelle: "Évolution des effectifs publics", unite: "%/an", min: -2, max: 1, pas: 0.25, reference: 0, rendement: 3.8, sens: -1, mode: "rythme", base: "≈ 3,8 Md€ et 57 000 postes par point et par an" }),
+  n2({ id: "point_indice", levier: "masse_salariale", libelle: "Point d'indice : écart à la revalorisation tendancielle", unite: "pt/an", min: -2, max: 2, pas: 0.25, reference: 0, rendement: 2.2, sens: -1, mode: "rythme", base: "≈ 2,2 Md€ par point, trois fonctions publiques" }),
+  // ——— Collectivités
+  v0({ id: "collectivites", levier: "collectivites", libelle: "Progression des dépenses locales", unite: "%/an", min: 1, max: 4, pas: 0.1, reference: 2.9, rendement: 3.3, sens: -1, mode: "rythme", base: "≈ 3,3 Md€ par point et par an (dépenses locales ≈ 330 Md€)" }),
+  n2({ id: "dotations_collectivites", levier: "collectivites", libelle: "Dotations de l'État aux collectivités : écart à la tendance", unite: "%/an", min: -3, max: 2, pas: 0.25, reference: 0, rendement: 0.27, sens: -1, mode: "rythme", base: "concours ≈ 54 Md€ ; la moitié seulement améliore le solde public, le reste est reporté sur le déficit local" }),
+  // ——— Régalien
+  v0({ id: "regalien", levier: "regalien", libelle: "Budgets régaliens et éducation, en volume", unite: "%/an", min: -2, max: 4, pas: 0.25, reference: 0, rendement: 2.2, sens: -1, mode: "rythme", base: "≈ 2,2 Md€ par point et par an (défense, sécurité, justice, éducation, recherche ≈ 220 Md€)" }),
+  n2({ id: "defense", levier: "regalien", libelle: "Budget de la défense : effort supplémentaire en volume", unite: "%/an", min: -2, max: 6, pas: 0.5, reference: 0, rendement: 0.63, sens: -1, mode: "rythme", base: "défense ≈ 63 Md€ en 2027" }),
+  n2({ id: "education", levier: "regalien", libelle: "Éducation nationale : évolution en volume", unite: "%/an", min: -2, max: 3, pas: 0.25, reference: 0, rendement: 0.9, sens: -1, mode: "rythme", base: "≈ 90 Md€" }),
+  // ——— Aides et transferts
+  v0({ id: "aides_transferts", levier: "aides_transferts", libelle: "Sous-indexation des prestations hors retraites", unite: "pt/an", min: -1, max: 3, pas: 0.25, reference: 0, rendement: 1.3, sens: 1, mode: "rythme", base: "≈ 1,3 Md€ par point et par an (famille, logement, minima, chômage)" }),
+  n2({ id: "aides_logement", levier: "aides_transferts", libelle: "Sous-indexation des aides au logement", unite: "pt/an", min: 0, max: 3, pas: 0.25, reference: 0, rendement: 0.16, sens: 1, mode: "rythme", base: "aides au logement ≈ 16 Md€" }),
+  n2({ id: "duree_chomage", levier: "aides_transferts", libelle: "Durée maximale d'indemnisation chômage", unite: "mois", min: 12, max: 24, pas: 1, reference: 18, rendement: 0.75, sens: -1, mode: "niveau", delai: 2, base: "≈ 0,75 Md€ par mois de durée, plein effet en 2 ans" }),
+  n2({ id: "minima_sociaux", levier: "aides_transferts", libelle: "Revalorisation exceptionnelle des minima sociaux", unite: "%", min: 0, max: 10, pas: 1, reference: 0, rendement: 0.3, sens: -1, mode: "niveau", base: "RSA, AAH, minimum vieillesse ≈ 30 Md€" }),
+  n2({ id: "aides_entreprises", levier: "aides_transferts", libelle: "Réduction des aides budgétaires aux entreprises", unite: "%", min: 0, max: 30, pas: 5, reference: 0, rendement: 0.35, sens: 1, mode: "niveau", base: "aides budgétaires hors niches ≈ 35 Md€" }),
 ];
 
-const INDEX = new Map(REGLAGES.map((r) => [r.levier, r]));
+const INDEX = new Map(REGLAGES.map((r) => [r.id, r]));
 
-export function reglage(id: LevierId): Reglage {
+export function reglage(id: string): Reglage {
   const r = INDEX.get(id);
-  if (!r) throw new Error(`Pas de réglage pour ${id}`);
+  if (!r) throw new Error(`Réglage inconnu : ${id}`);
   return r;
+}
+
+/** Sous-leviers d'un levier, le réglage principal en premier. */
+export function reglagesDuLevier(levier: LevierId): Reglage[] {
+  return REGLAGES.filter((r) => r.levier === levier).sort((a, b) => Number(b.id === levier) - Number(a.id === levier));
+}
+
+/** Valeurs des réglages, par identifiant de sous-levier. */
+export type Reglages = Partial<Record<string, number>>;
+
+/** Réglages choisis par le joueur, par année. Une année absente reprend les réglages de la précédente. */
+export type Historique = Partial<Record<number, Reglages>>;
+
+export function reglagesDeReference(): Reglages {
+  return Object.fromEntries(REGLAGES.map((r) => [r.id, r.reference]));
+}
+
+/** Complète l'historique : chaque année reprend les réglages de la précédente, puis les références. */
+export function reglagesParAnnee(historique: Historique, annees: number[]): Record<number, Reglages> {
+  const res: Record<number, Reglages> = {};
+  let courant = reglagesDeReference();
+  for (const a of annees) {
+    courant = { ...courant, ...(historique[a] ?? {}) };
+    res[a] = courant;
+  }
+  return res;
+}
+
+const arrondi = (x: number) => Math.round(x * 100) / 100;
+
+/** Montants (Md€) de chaque sous-levier actif, par année. */
+export function montantsParSousLevier(historique: Historique, annees: number[]): Map<string, Record<number, number>> {
+  const parAnnee = reglagesParAnnee(historique, annees);
+  const res = new Map<string, Record<number, number>>();
+  for (const r of REGLAGES) {
+    let cumul = 0;
+    let effectif = 0;
+    const montants: Record<number, number> = {};
+    for (const a of annees) {
+      const ecart = ((parAnnee[a]![r.id] ?? r.reference) - r.reference) * r.rendement * r.sens;
+      if (r.mode === "rythme") {
+        cumul += ecart;
+        montants[a] = arrondi(cumul);
+      } else {
+        // Montée en charge linéaire vers la cible en `delai` années.
+        const pasMax = Math.max(Math.abs(ecart), Math.abs(effectif)) / (r.delai ?? 1);
+        effectif += Math.max(-pasMax, Math.min(pasMax, ecart - effectif));
+        montants[a] = arrondi(effectif);
+      }
+    }
+    if (Object.values(montants).some((m) => m !== 0)) res.set(r.id, montants);
+  }
+  return res;
+}
+
+/** Convertit l'historique en mesures du moteur : les sous-leviers s'additionnent par levier. */
+export function mesuresDepuisHistorique(historique: Historique, annees: number[]): Mesure[] {
+  const parLevier = new Map<LevierId, Record<number, number>>();
+  for (const [id, montants] of montantsParSousLevier(historique, annees)) {
+    const levier = reglage(id).levier;
+    const total = parLevier.get(levier) ?? {};
+    for (const a of annees) total[a] = arrondi((total[a] ?? 0) + (montants[a] ?? 0));
+    parLevier.set(levier, total);
+  }
+  return [...parLevier.entries()]
+    .filter(([, m]) => Object.values(m).some((x) => x !== 0))
+    .map(([levier, montants]) => ({ levier, montants }));
 }
 
 export type Montee = "progressive" | "immediate";
 
 /**
- * Convertit les réglages du joueur en mesures (Md€ par année).
- * `progressive` : les réglages de niveau montent en charge par fractions égales jusqu'à la dernière année.
- * Les réglages de rythme se cumulent d'eux-mêmes.
+ * Réglages fixés pour tout le mandat. `progressive` : les réglages de niveau montent par fractions
+ * égales jusqu'à la dernière année ; les réglages de rythme se cumulent d'eux-mêmes.
  */
-export function mesuresDepuisReglages(valeurs: Partial<Record<LevierId, number>>, annees: number[], montee: Montee = "progressive"): Mesure[] {
+export function mesuresDepuisReglages(valeurs: Reglages, annees: number[], montee: Montee = "progressive"): Mesure[] {
   const n = annees.length;
-  const mesures: Mesure[] = [];
-  for (const r of REGLAGES) {
-    const valeur = valeurs[r.levier];
-    if (valeur === undefined || valeur === r.reference) continue;
-    const ecart = (valeur - r.reference) * r.rendement * r.sens;
-    const montants = Object.fromEntries(
-      annees.map((a, k) => {
-        const facteur = r.mode === "rythme" ? k + 1 : montee === "immediate" ? 1 : (k + 1) / n;
-        return [a, Math.round(ecart * facteur * 100) / 100];
+  const historique: Historique = {};
+  annees.forEach((a, k) => {
+    historique[a] = Object.fromEntries(
+      Object.entries(valeurs).map(([id, v]) => {
+        const r = reglage(id);
+        const facteur = r.mode === "niveau" && montee === "progressive" ? (k + 1) / n : 1;
+        return [id, r.reference + (v! - r.reference) * facteur];
       }),
     );
-    mesures.push({ levier: r.levier, montants });
-  }
-  return mesures;
+  });
+  return mesuresDepuisHistorique(historique, annees);
 }

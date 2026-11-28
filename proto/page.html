@@ -148,6 +148,10 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 #nl-res ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
 #nl-res .sub { color: var(--muted); font-size: 12.5px; }
 #nl-res .effet { background: var(--accent-soft); border-radius: 8px; padding: 8px 10px; }
+.detail { border-bottom: 1px solid var(--line); padding: 6px 0 2px; }
+.detail summary { cursor: pointer; font-size: 12.5px; color: var(--accent); padding: 2px 0 6px; }
+.detail .lever { padding-left: 12px; border-left: 2px solid var(--accent-soft); }
+.detail .lever:last-child { border-bottom: none; }
 #levers[aria-disabled="true"] { opacity: .55; pointer-events: none; }
 </style>
 <div class="wrap">
@@ -212,14 +216,14 @@ const INITIALE = millesime.initial.annee;
 const POPULATION = 68.6e6;
 const ISSUES = { adopte: "adopté", amende: "amendé", rejete: "rejeté", force: "49.3" };
 const BONS = new Set(["reprise", "detente"]);
-const REFERENCES = Object.fromEntries(M.REGLAGES.map(r => [r.levier, r.reference]));
+const REFERENCES = M.reglagesDeReference();
 
 const fmt = (x, d = 1) => (x * 100).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const md = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(Math.round(x * 10) / 10).toLocaleString("fr-FR") + " Md€";
 const parHab = x => Math.round(Math.abs(x) * 1e9 / POPULATION).toLocaleString("fr-FR") + " € par habitant";
 const nombre = (x, d) => x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const decimales = r => (String(r.pas).split(".")[1] || "").length;
-const valeurTexte = (r, v) => `${r.reference === 0 && v > 0 ? "+" : v < 0 ? "−" : ""}${nombre(Math.abs(v), decimales(r))} ${r.unite}`;
+const valeurTexte = (r, v) => `${r.reference === 0 && v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toLocaleString("fr-FR", { maximumFractionDigits: decimales(r) })} ${r.unite}`;
 
 let jeu;
 function nouvellePartie(graine) {
@@ -237,6 +241,17 @@ function etat() {
   return M.etatPartie({ millesime, historique, decisions: jeu.decisions, graine: jeu.graine ?? undefined, anneeRevelee: Y, anneeJouee });
 }
 
+function ligneReglage(r) {
+  const row = document.createElement("div");
+  row.className = "lever";
+  row.title = r.base + (r.statut === "ordre de grandeur v0" ? "" : ` (${r.statut})`);
+  row.innerHTML = `<label for="l-${r.id}">${r.libelle}</label><output id="o-${r.id}" for="l-${r.id}"></output>
+    <input type="range" id="l-${r.id}" min="${r.min}" max="${r.max}" step="${r.pas}" value="${r.reference}" aria-describedby="p-${r.id}">
+    <div class="per" id="p-${r.id}"></div>`;
+  row.querySelector("input").addEventListener("input", e => { jeu.reglages[r.id] = Number(e.target.value); delete jeu.decisions[annee()]; rendre(); });
+  return row;
+}
+
 function construireLeviers() {
   const root = document.getElementById("levers");
   for (const famille of ["recettes", "depenses"]) {
@@ -244,22 +259,23 @@ function construireLeviers() {
     box.className = "family";
     box.innerHTML = `<h3><span>${famille === "recettes" ? "Recettes" : "Dépenses"}</span><span class="num" id="tot-${famille}"></span></h3>`;
     for (const l of M.LEVIERS.filter(x => x.famille === famille)) {
-      const r = M.reglage(l.id);
-      const row = document.createElement("div");
-      row.className = "lever";
-      row.title = r.base;
-      row.innerHTML = `<label for="l-${l.id}">${r.libelle}</label><output id="o-${l.id}" for="l-${l.id}"></output>
-        <input type="range" id="l-${l.id}" min="${r.min}" max="${r.max}" step="${r.pas}" value="${r.reference}" aria-describedby="p-${l.id}">
-        <div class="per" id="p-${l.id}"></div>`;
-      row.querySelector("input").addEventListener("input", e => { jeu.reglages[l.id] = Number(e.target.value); delete jeu.decisions[annee()]; rendre(); });
-      box.appendChild(row);
+      const [principal, ...details] = M.reglagesDuLevier(l.id);
+      box.appendChild(ligneReglage(principal));
+      if (details.length) {
+        const d = document.createElement("details");
+        d.className = "detail";
+        d.id = "d-" + l.id;
+        d.innerHTML = `<summary>Détailler : ${details.length} mesure${details.length > 1 ? "s" : ""} ciblée${details.length > 1 ? "s" : ""} <span class="num" id="dt-${l.id}"></span></summary>`;
+        for (const r of details) d.appendChild(ligneReglage(r));
+        box.appendChild(d);
+      }
     }
     root.appendChild(box);
   }
 }
 
 function synchroniserCurseurs() {
-  for (const r of M.REGLAGES) document.getElementById("l-" + r.levier).value = jeu.reglages[r.levier];
+  for (const r of M.REGLAGES) document.getElementById("l-" + r.id).value = jeu.reglages[r.id];
 }
 
 function etatJauge(rompue, alerte) { return rompue ? ["ko", "rompue"] : alerte ? ["warn", "sous tension"] : ["ok", "tenue"]; }
@@ -374,14 +390,23 @@ function rendreTableau(e) {
 
 function rendreReglages(e) {
   const Y = annee();
-  const mes = M.mesuresDepuisHistorique({ ...jeu.historique, [Y]: jeu.reglages }, ANNEES);
+  const historique = { ...jeu.historique, [Y]: jeu.reglages };
+  const mes = M.mesuresDepuisHistorique(historique, ANNEES);
+  const parSous = M.montantsParSousLevier(historique, ANNEES);
   const montant = id => mes.find(m => m.levier === id)?.montants[Y] ?? 0;
   for (const r of M.REGLAGES) {
-    const v = jeu.reglages[r.levier], m = montant(r.levier), o = document.getElementById("o-" + r.levier);
+    const v = jeu.reglages[r.id], m = parSous.get(r.id)?.[Y] ?? 0, o = document.getElementById("o-" + r.id);
     o.textContent = valeurTexte(r, v);
     o.className = m > 0 ? "pos" : m < 0 ? "neg" : "";
     const ref = r.reference === 0 ? "" : ` · réf. ${valeurTexte(r, r.reference)}`;
-    document.getElementById("p-" + r.levier).textContent = Math.abs(m) < 0.05 ? `Aucun effet en ${Y}${ref}` : `${md(m)} en ${Y}, ${parHab(m)}${ref}`;
+    const montee = r.delai > 1 && v !== r.reference ? ` · plein effet en ${r.delai} ans` : "";
+    document.getElementById("p-" + r.id).textContent = Math.abs(m) < 0.05 ? `Aucun effet en ${Y}${ref}${montee}` : `${md(m)} en ${Y}, ${parHab(m)}${ref}${montee}`;
+  }
+  for (const l of M.LEVIERS) {
+    const dt = document.getElementById("dt-" + l.id);
+    if (!dt) continue;
+    const sous = M.reglagesDuLevier(l.id).slice(1).reduce((s, r) => s + (parSous.get(r.id)?.[Y] ?? 0), 0);
+    dt.textContent = Math.abs(sous) < 0.05 ? "" : `· ${md(sous)}`;
   }
   const tot = f => M.LEVIERS.filter(l => l.famille === f).reduce((s, l) => s + montant(l.id), 0);
   document.getElementById("tot-recettes").textContent = md(tot("recettes"));
@@ -501,6 +526,7 @@ function afficherProposition(t) {
   for (const c of t.changements) {
     const r = M.reglage(c.levier);
     modifies[c.levier] = c.valeur;
+    if (c.levier !== r.levier) document.getElementById("d-" + r.levier)?.setAttribute("open", "");
     const li = el("li");
     li.append(el("strong", `${r.libelle} : ${valeurTexte(r, jeu.reglages[c.levier])} → ${valeurTexte(r, c.valeur)}`));
     if (c.pourquoi) li.append(el("div", c.pourquoi, "sub"));

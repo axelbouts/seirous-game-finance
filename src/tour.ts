@@ -1,7 +1,7 @@
 import { chocsDepuisEvenements, tirerAleas, type Evenement } from "./aleas";
 import { jouerPartie, PARAMETRES_JAUGES_DEFAUT, type AnneeJeu, type Fin, type ParametresJauges, type Partie } from "./jauges";
-import { REGLAGES } from "./reglages";
-import type { LevierId, Mesure, Millesime, Parametres } from "./types";
+import { mesuresDepuisHistorique, type Historique } from "./reglages";
+import type { Millesime, Parametres } from "./types";
 import type { Decision } from "./vote";
 
 /**
@@ -9,44 +9,8 @@ import type { Decision } from "./vote";
  *
  * L'état est rejoué à partir de l'historique des choix : aucune mutation, une partie se
  * sauvegarde et se partage comme un simple objet (historique, décisions, graine).
+ * L'historique et sa conversion en mesures sont dans `reglages.ts`.
  */
-export type Reglages = Partial<Record<LevierId, number>>;
-
-/** Réglages choisis par le joueur, par année. Une année absente reprend les réglages de la précédente. */
-export type Historique = Partial<Record<number, Reglages>>;
-
-/** Complète l'historique : chaque année reprend les réglages de la précédente, puis les références. */
-export function reglagesParAnnee(historique: Historique, annees: number[]): Record<number, Reglages> {
-  const res: Record<number, Reglages> = {};
-  let courant: Reglages = Object.fromEntries(REGLAGES.map((r) => [r.levier, r.reference]));
-  for (const a of annees) {
-    courant = { ...courant, ...(historique[a] ?? {}) };
-    res[a] = courant;
-  }
-  return res;
-}
-
-/**
- * Convertit l'historique en mesures (Md€ par année).
- * - niveau : montant de l'année = écart à la référence de la valeur choisie cette année-là ;
- * - rythme : les écarts annuels se cumulent.
- */
-export function mesuresDepuisHistorique(historique: Historique, annees: number[]): Mesure[] {
-  const parAnnee = reglagesParAnnee(historique, annees);
-  const mesures: Mesure[] = [];
-  for (const r of REGLAGES) {
-    let cumul = 0;
-    const montants: Record<number, number> = {};
-    for (const a of annees) {
-      const ecart = ((parAnnee[a]![r.levier] ?? r.reference) - r.reference) * r.rendement * r.sens;
-      cumul += ecart;
-      montants[a] = Math.round((r.mode === "rythme" ? cumul : ecart) * 100) / 100;
-    }
-    if (Object.values(montants).some((m) => m !== 0)) mesures.push({ levier: r.levier, montants });
-  }
-  return mesures;
-}
-
 export interface EntreeTour {
   millesime: Millesime;
   historique: Historique;

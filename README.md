@@ -36,6 +36,8 @@ Chaque année, le Parlement adopte si l'indice d'acceptabilité reste ≥ 32 apr
 
 ### Réglages en unités de politique publique (`src/reglages.ts`)
 
+Deux niveaux de zoom : 13 réglages principaux (un par levier) et 29 sous-leviers ciblés (abattement des retraités, quotient familial, taux réduits de TVA, CIR, âge légal, franchises médicales, durée d'indemnisation chômage…), soit 42 réglages. Les sous-leviers d'un même levier s'additionnent avant le moteur. Certains montent en charge sur plusieurs années (`delai`). Chaque réglage porte un `statut` : « ordre de grandeur v0 », « estimation à sourcer » ou « très incertain ».
+
 Le joueur règle des paramètres concrets (taux de TVA, de CSG, d'IS, indexation des pensions, progression de l'ONDAM, effectifs publics…), convertis en Md€ par un rendement moyen par unité. Deux modes : **niveau** (un taux, effet identique chaque année) et **rythme** (une évolution annuelle, effet cumulatif). Rendements statiques : ordres de grandeur à faire valider.
 
 ### Aléas (`src/aleas.ts`)

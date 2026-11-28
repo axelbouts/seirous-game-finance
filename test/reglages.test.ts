@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { LEVIERS, mesuresDepuisReglages, reglage, REGLAGES } from "../src";
+import { LEVIERS, mesuresDepuisHistorique, mesuresDepuisReglages, montantsParSousLevier, reglage, REGLAGES, reglagesDuLevier } from "../src";
 import { annees } from "./outils";
 
 const en2031 = (m: ReturnType<typeof mesuresDepuisReglages>) => m[0]!.montants[2031]!;
 
 describe("réglages en unités de politique publique", () => {
-  it("chacun des 13 leviers a un réglage, avec la référence dans sa plage", () => {
-    expect(REGLAGES.map((r) => r.levier).sort()).toEqual(LEVIERS.map((l) => l.id).sort());
+  it("chacun des 13 leviers a un réglage principal, et chaque réglage sa référence dans sa plage", () => {
+    for (const l of LEVIERS) expect(reglagesDuLevier(l.id)[0]!.id).toBe(l.id);
+    expect(new Set(REGLAGES.map((r) => r.id)).size).toBe(REGLAGES.length);
+    expect(REGLAGES.length).toBeGreaterThanOrEqual(40);
     for (const r of REGLAGES) {
       expect(r.reference).toBeGreaterThanOrEqual(r.min);
       expect(r.reference).toBeLessThanOrEqual(r.max);
@@ -14,7 +16,7 @@ describe("réglages en unités de politique publique", () => {
   });
 
   it("à la référence, aucune mesure", () => {
-    const valeurs = Object.fromEntries(REGLAGES.map((r) => [r.levier, r.reference]));
+    const valeurs = Object.fromEntries(REGLAGES.map((r) => [r.id, r.reference]));
     expect(mesuresDepuisReglages(valeurs, annees)).toEqual([]);
   });
 
@@ -41,5 +43,38 @@ describe("réglages en unités de politique publique", () => {
   it("dépense : plus de moyens creuse le solde", () => {
     expect(en2031(mesuresDepuisReglages({ regalien: 2 }, annees))).toBeLessThan(0);
     expect(reglage("regalien").sens).toBe(-1);
+  });
+
+});
+
+describe("niveau 2 : sous-leviers", () => {
+  it("les sous-leviers d'un même levier s'additionnent dans une seule mesure", () => {
+    const mesures = mesuresDepuisReglages({ tva: 21, tva_reduit: 6.5 }, annees, "immediate");
+    expect(mesures).toHaveLength(1);
+    expect(mesures[0]!.levier).toBe("tva");
+    expect(mesures[0]!.montants[2027]).toBeCloseTo(7 + 2.3, 9);
+  });
+
+  it("supprimer l'abattement de 10 % des retraités rapporte environ 4,5 Md€", () => {
+    const [m] = mesuresDepuisReglages({ ir_abattement_retraites: 0 }, annees, "immediate");
+    expect(m!.levier).toBe("impot_revenu");
+    expect(m!.montants[2027]).toBeCloseTo(4.5, 9);
+  });
+
+  it("l'âge légal monte en charge sur 4 ans", () => {
+    const montants = montantsParSousLevier({ 2027: { age_legal: 65 } }, annees).get("age_legal")!;
+    expect([2027, 2028, 2029, 2030, 2031].map((a) => montants[a])).toEqual([2.25, 4.5, 6.75, 9, 9]);
+  });
+
+  it("revenir sur une mesure à montée lente la défait progressivement", () => {
+    const montants = montantsParSousLevier({ 2027: { age_legal: 65 }, 2029: { age_legal: 64 } }, annees).get("age_legal")!;
+    expect(montants[2028]).toBe(4.5);
+    expect(montants[2029]!).toBeLessThan(4.5);
+    expect(montants[2029]!).toBeGreaterThan(0);
+  });
+
+  it("un sous-levier de dépense en hausse creuse le solde", () => {
+    const [m] = mesuresDepuisHistorique({ 2027: { defense: 2 } }, annees);
+    expect(m!.montants[2031]!).toBeLessThan(0);
   });
 });

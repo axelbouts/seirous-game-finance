@@ -1,5 +1,4 @@
 import { REGLAGES, reglage } from "./reglages";
-import type { LevierId } from "./types";
 
 /**
  * Mesures décrites en langage naturel. Claude ne chiffre rien : il traduit la mesure en positions
@@ -7,7 +6,8 @@ import type { LevierId } from "./types";
  * Ce module construit la consigne et valide la réponse (bornes, pas, leviers connus).
  */
 export interface ChangementPropose {
-  levier: LevierId;
+  /** Identifiant du réglage (sous-levier). */
+  levier: string;
   /** Nouvelle valeur du réglage, bornée et arrondie au pas. */
   valeur: number;
   pourquoi: string;
@@ -23,17 +23,17 @@ export interface Traduction {
   ecartes: string[];
 }
 
-export function consigneTraduction(texte: string, annee: number, courants: Partial<Record<LevierId, number>>): string {
+export function consigneTraduction(texte: string, annee: number, courants: Partial<Record<string, number>>): string {
   const catalogue = REGLAGES.map((r) =>
     JSON.stringify({
-      levier: r.levier,
+      levier: r.id,
       reglage: r.libelle,
       unite: r.unite,
       min: r.min,
       max: r.max,
       pas: r.pas,
       reference: r.reference,
-      actuel: courants[r.levier] ?? r.reference,
+      actuel: courants[r.id] ?? r.reference,
       mode: r.mode === "rythme" ? "évolution annuelle (s'ajoute chaque année)" : "niveau (s'applique l'année choisie)",
       base: r.base,
     }),
@@ -42,7 +42,7 @@ export function consigneTraduction(texte: string, annee: number, courants: Parti
 Il décrit une mesure en langage naturel. Ta seule tâche : la TRADUIRE en nouvelles positions des réglages ci-dessous. Tu ne chiffres rien toi-même : le moteur du jeu calcule les effets.
 
 Règles :
-- N'utilise que les leviers du catalogue, avec des valeurs comprises entre min et max.
+- N'utilise que les leviers du catalogue, avec des valeurs comprises entre min et max. Préfère le réglage le plus précis (une niche, une tranche, une prestation) au réglage d'ensemble.
 - "valeur" est la NOUVELLE position absolue du réglage, en partant de sa position "actuel" (une mesure qui s'ajoute à l'existant part de "actuel").
 - Si la mesure n'a pas d'équivalent exact, choisis l'approximation la plus proche et explique ce qu'elle simplifie dans "limites".
 - Si rien dans le catalogue ne s'en approche, renvoie "changements": [] et explique pourquoi dans "hors_catalogue".
@@ -65,11 +65,11 @@ const arrondir = (v: number, pas: number) => Math.round(v / pas) * pas;
 export function validerTraduction(brut: unknown): Traduction {
   const r = (brut && typeof brut === "object" ? brut : {}) as Record<string, unknown>;
   const ecartes: string[] = [];
-  const parLevier = new Map<LevierId, ChangementPropose>();
+  const parLevier = new Map<string, ChangementPropose>();
   for (const c of Array.isArray(r.changements) ? r.changements : []) {
     const o = (c && typeof c === "object" ? c : {}) as Record<string, unknown>;
-    const id = String(o.levier ?? "") as LevierId;
-    const def = REGLAGES.find((x) => x.levier === id);
+    const id = String(o.levier ?? "");
+    const def = REGLAGES.find((x) => x.id === id);
     const valeur = Number(o.valeur);
     if (!def) { ecartes.push(`levier inconnu « ${id} »`); continue; }
     if (!Number.isFinite(valeur)) { ecartes.push(`valeur invalide pour ${def.libelle}`); continue; }
