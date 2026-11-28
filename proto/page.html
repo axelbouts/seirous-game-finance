@@ -113,60 +113,78 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .lever .ref { font-size: 11.5px; color: var(--muted); }
 .note { font-size: 12px; color: var(--muted); margin: 0; max-width: 75ch; }
 .note a { color: var(--accent); }
+.steps { display: flex; gap: 6px; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; }
+.steps li { font: 500 12px/1 var(--font-data); padding: 7px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); background: var(--surface); }
+.steps li.done { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.steps li.lost { background: var(--ko-bg); color: var(--ko); border-color: transparent; }
+.steps li.now { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.verdict.info { background: var(--accent-soft); color: var(--accent); }
+.col { display: grid; gap: 20px; align-content: start; min-width: 0; }
+.briefing { display: grid; gap: 10px; }
+@media (max-width: 860px) {
+  .main { display: flex; flex-direction: column; }
+  .col { display: contents; }
+  .briefing { order: 1; } .phase { order: 2; } .p-reglages { order: 3; } .p-chart { order: 4; }
+}
+.briefing .facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); }
+.briefing .facts b { color: var(--ink); font-family: var(--font-data); font-weight: 500; }
+.avis { border-left: 3px solid var(--accent); padding: 4px 0 4px 12px; font-size: 13.5px; margin: 0; }
+.avis.ko { border-color: var(--ko); }
+.avis strong { display: block; font: 500 11px/1.4 var(--font-data); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.phase { display: grid; gap: 12px; padding: 16px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--line); }
+.phase h3 { margin: 0; font: 700 16px/1.2 var(--font-display); }
+.phase p { margin: 0; font-size: 14px; }
+.phase .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.kv { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 4px 16px; font-size: 13.5px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-data); }
+#levers[aria-disabled="true"] { opacity: .55; pointer-events: none; }
 </style>
-
 <div class="wrap">
   <header>
     <div class="eyebrow">Prototype · millésime PLF 2027 · mandat 2027-2031</div>
     <h1>Budget de la Nation</h1>
-    <p class="lede">Vous êtes ministre des Comptes publics. Réglez les taux d'impôt, l'indexation des pensions et le rythme des dépenses, faites voter vos budgets et encaissez les aléas. Tenez les quatre jauges jusqu'à la fin du mandat.</p>
+    <p class="lede">Vous êtes ministre des Comptes publics. Chaque année : lisez le briefing, réglez impôts et dépenses, faites voter votre budget, puis découvrez ses effets. Tenez les quatre jauges jusqu'à la fin du mandat.</p>
+    <ol class="steps" id="steps" aria-label="Années du mandat"></ol>
   </header>
 
-  <div id="verdict" class="verdict" role="status" aria-live="polite"></div>
+  <div id="verdict" class="verdict info" role="status" aria-live="polite"></div>
 
   <section class="gauges" id="gauges" aria-label="Jauges"></section>
 
-  <ul class="events" id="events" hidden></ul>
-
   <div class="main">
-    <div class="panel">
-      <div class="chart">
-        <h2>Dette publique, % du PIB</h2>
-        <div id="chart"></div>
-        <div class="legend">
-          <span><i></i>Votre trajectoire</span>
-          <span><i class="tend"></i>À politique inchangée</span>
-          <span><i class="obj"></i>Objectif du Gouvernement</span>
+    <div class="col">
+      <div class="panel briefing" id="briefing"></div>
+      <div class="panel p-chart">
+        <div class="chart">
+          <h2>Dette publique, % du PIB</h2>
+          <div id="chart"></div>
+          <div class="legend">
+            <span><i></i>Votre mandat</span>
+            <span><i style="border-top-style:dashed"></i>Si vous gardez ces réglages</span>
+            <span><i class="tend"></i>À politique inchangée</span>
+            <span><i class="obj"></i>Objectif du Gouvernement</span>
+          </div>
         </div>
+        <div class="table-wrap">
+          <table id="table" aria-label="Années jouées"></table>
+        </div>
+        <p class="note">Effet brut : ce que rapportent vos mesures sur le papier. Effet net : ce qu'il en reste après l'effet sur l'activité, les recettes et les intérêts. L'écart (i − g) compare le taux apparent de la dette et la croissance nominale : positif, la dette grossit d'elle-même.</p>
       </div>
-      <div class="table-wrap">
-        <table id="table" aria-label="Trajectoire annuelle"></table>
-      </div>
-      <p class="note">Vote : le Parlement adopte tant que l'acceptabilité reste au-dessus de 32 ; au-delà, il retire d'abord les mesures les plus impopulaires (montant retiré en Md€, à refaire voter l'année suivante). Sous 32, il rejette tout. Le 49.3 fait tout passer, mais coûte 6 points et la censure tombe sous 20. Effet brut : ce que rapportent vos mesures sur le papier. Effet net : ce qu'il en reste après l'effet sur l'activité, les recettes et les intérêts. L'écart (i − g) compare le taux apparent de la dette et la croissance nominale : positif, la dette grossit d'elle-même.</p>
     </div>
-
-    <div class="panel">
-      <div style="display:grid;gap:10px">
-        <h2>Vos arbitrages</h2>
-        <div class="summary" id="summary"></div>
-        <div class="toolbar">
-          <button type="button" id="preset-plan" class="primary">Charger un plan progressif</button>
-          <button type="button" id="preset-brutal">Plan choc</button>
-          <button type="button" id="reset">Tout remettre à zéro</button>
+    <div class="col">
+      <div class="phase" id="phase"></div>
+      <div class="panel p-reglages">
+        <div style="display:grid;gap:8px">
+          <h2 id="titre-reglages">Vos réglages</h2>
+          <div class="summary" id="summary"></div>
         </div>
-        <label class="switch"><input type="checkbox" id="immediat"> Appliquer les taux dès 2027 (sinon montée en charge sur 5 ans)</label>
-        <div class="toolbar" id="aleas-bar">
-          <button type="button" id="aleas-tirer">Tirer les aléas</button>
-          <button type="button" id="aleas-off" hidden>Sans aléas</button>
-          <span class="switch" id="aleas-etat">Aléas désactivés</span>
-        </div>
-        <details class="probas"><summary>Probabilités des aléas</summary><ul id="probas"></ul></details>
+        <div id="levers"></div>
       </div>
-      <div id="levers"></div>
     </div>
   </div>
 
-  <p class="note">Prototype de test d'interface. Données : PLF 2027 et avis du HCFP n° 2026-5 jusqu'en 2027 ; objectifs du Gouvernement en 2028-2029 ; hypothèses au-delà. Multiplicateurs, seuils et coût politique sont des hypothèses de travail à valider par un comité scientifique. Chaque réglage est converti en milliards avec un rendement moyen (survolez un réglage pour voir sa base) : ce sont des ordres de grandeur, pas des chiffrages officiels. Les réglages « par an » se cumulent : un point de sous-indexation rapporte cinq fois plus en 2031 qu'en 2027.</p>
+  <p class="note">Prototype de test d'interface. Données : PLF 2027 et avis du HCFP n° 2026-5 jusqu'en 2027 ; objectifs du Gouvernement en 2028-2029 ; hypothèses au-delà. Le Conseil budgétaire du briefing est fictif. Chaque réglage est converti en milliards avec un rendement moyen (survolez un réglage pour voir sa base) : ce sont des ordres de grandeur, pas des chiffrages officiels. Les taux s'appliquent l'année où vous les choisissez ; les réglages « par an » se cumulent d'une année sur l'autre. Multiplicateurs, seuils, aléas et coût politique sont des hypothèses de travail à valider par un comité scientifique.</p>
 </div>
 
 <script>/*MOTEUR*/</script>
@@ -174,27 +192,33 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 const M = window.Moteur;
 const millesime = M.chargerMillesime(window.MILLESIME);
 const ANNEES = millesime.annees.map(a => a.annee);
+const INITIALE = millesime.initial.annee;
 const POPULATION = 68.6e6;
-const etat = Object.fromEntries(M.REGLAGES.map(r => [r.levier, r.reference]));
-let graine = null;
-const BONS = new Set(["reprise", "detente"]);
-let immediat = false;
-const decisions = {};
 const ISSUES = { adopte: "adopté", amende: "amendé", rejete: "rejeté", force: "49.3" };
+const BONS = new Set(["reprise", "detente"]);
+const REFERENCES = Object.fromEntries(M.REGLAGES.map(r => [r.levier, r.reference]));
 
 const fmt = (x, d = 1) => (x * 100).toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
-const md = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(x).toLocaleString("fr-FR") + " Md€";
+const md = x => (x > 0 ? "+" : x < 0 ? "−" : "") + Math.abs(Math.round(x * 10) / 10).toLocaleString("fr-FR") + " Md€";
 const parHab = x => Math.round(Math.abs(x) * 1e9 / POPULATION).toLocaleString("fr-FR") + " € par habitant";
-
 const nombre = (x, d) => x.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
 const decimales = r => (String(r.pas).split(".")[1] || "").length;
-function valeurTexte(r, v) {
-  const signe = r.reference === 0 && v > 0 ? "+" : v < 0 ? "−" : "";
-  return `${signe}${nombre(Math.abs(v), decimales(r))} ${r.unite}`;
+const valeurTexte = (r, v) => `${r.reference === 0 && v > 0 ? "+" : v < 0 ? "−" : ""}${nombre(Math.abs(v), decimales(r))} ${r.unite}`;
+
+let jeu;
+function nouvellePartie(graine) {
+  jeu = { graine, historique: {}, decisions: {}, index: 0, phase: "arbitrage", reglages: { ...REFERENCES } };
+  synchroniserCurseurs();
+  rendre();
 }
 
-function mesures() {
-  return M.mesuresDepuisReglages(etat, ANNEES, immediat ? "immediate" : "progressive");
+const annee = () => ANNEES[jeu.index];
+
+function etat() {
+  const Y = annee();
+  const historique = { ...jeu.historique, [Y]: jeu.reglages };
+  const anneeJouee = jeu.phase === "bilan" || jeu.phase === "fin" ? Y : Y - 1;
+  return M.etatPartie({ millesime, historique, decisions: jeu.decisions, graine: jeu.graine ?? undefined, anneeRevelee: Y, anneeJouee });
 }
 
 function construireLeviers() {
@@ -211,28 +235,26 @@ function construireLeviers() {
       row.innerHTML = `<label for="l-${l.id}">${r.libelle}</label><output id="o-${l.id}" for="l-${l.id}"></output>
         <input type="range" id="l-${l.id}" min="${r.min}" max="${r.max}" step="${r.pas}" value="${r.reference}" aria-describedby="p-${l.id}">
         <div class="per" id="p-${l.id}"></div>`;
-      row.querySelector("input").addEventListener("input", e => { etat[l.id] = Number(e.target.value); rendre(); });
+      row.querySelector("input").addEventListener("input", e => { jeu.reglages[l.id] = Number(e.target.value); delete jeu.decisions[annee()]; rendre(); });
       box.appendChild(row);
     }
     root.appendChild(box);
   }
 }
 
-function appliquer(valeurs, choc = false) {
-  immediat = choc;
-  for (const a of Object.keys(decisions)) delete decisions[a];
-  document.getElementById("immediat").checked = choc;
-  for (const r of M.REGLAGES) {
-    etat[r.levier] = valeurs[r.levier] ?? r.reference;
-    document.getElementById("l-" + r.levier).value = etat[r.levier];
-  }
-  rendre();
+function synchroniserCurseurs() {
+  for (const r of M.REGLAGES) document.getElementById("l-" + r.levier).value = jeu.reglages[r.levier];
 }
 
 function etatJauge(rompue, alerte) { return rompue ? ["ko", "rompue"] : alerte ? ["warn", "sous tension"] : ["ok", "tenue"]; }
 
-function rendreJauges(partie) {
-  const a = partie.annees.at(-1);
+function rendreJauges(e) {
+  const a = e.joues.at(-1);
+  if (!a) {
+    document.getElementById("gauges").innerHTML = ["Soutenabilité", "Cadre européen", "Économie", "Acceptabilité"].map(n =>
+      `<div class="gauge"><div class="head"><span class="name">${n}</span><span class="pill ok">tenue</span></div><div class="value num">—</div><div class="hint">premier bilan fin 2027</div></div>`).join("");
+    return;
+  }
   const j = a.jauges, r = a.resultat;
   const items = [
     { nom: "Soutenabilité", e: etatJauge(j.soutenabilite.rompue, r.degradations > 0 || r.spread > 0.012), valeur: `${fmt(r.spread, 2)} pt`, hint: `écart avec l'Allemagne · ${r.degradations} dégradation${r.degradations > 1 ? "s" : ""} de note` },
@@ -242,64 +264,88 @@ function rendreJauges(partie) {
   ];
   document.getElementById("gauges").innerHTML = items.map(i => `
     <div class="gauge"><div class="head"><span class="name">${i.nom}</span><span class="pill ${i.e[0]}">${i.e[1]}</span></div>
-    <div class="value num">${i.valeur}</div><div class="hint">${i.hint} · ${r.annee}</div></div>`).join("");
+    <div class="value num">${i.valeur}</div><div class="hint">${i.hint} · fin ${r.annee}</div></div>`).join("");
 }
 
-function rendreVerdict(partie) {
+function rendreEtapes(e) {
+  document.getElementById("steps").innerHTML = ANNEES.map((a, k) => {
+    const jouee = e.joues.some(x => x.resultat.annee === a);
+    const cls = e.fin && e.fin.annee === a ? "lost" : jouee ? "done" : k === jeu.index ? "now" : "";
+    return `<li class="${cls}" ${k === jeu.index ? 'aria-current="step"' : ""}>${a}</li>`;
+  }).join("");
+}
+
+function rendreBandeau(e) {
   const v = document.getElementById("verdict");
-  const p = partie.profil;
-  const detail = `<small>Dette ${fmt(p.detteFinale)} % · déficit ${fmt(-p.soldeFinal)} % · effort ${p.partRecettes === null ? "nul" : Math.round(p.partRecettes * 100) + " % recettes / " + Math.round((1 - p.partRecettes) * 100) + " % dépenses"}</small>`;
-  if (partie.fin.type === "terme") {
-    v.className = "verdict ok";
-    v.innerHTML = `Mandat mené à son terme en 2031. ${detail}`;
-  } else {
-    v.className = "verdict ko";
-    v.innerHTML = `Game over en ${partie.fin.annee} : ${partie.fin.motif}. ${detail}`;
+  const Y = annee();
+  const tirage = jeu.graine == null ? "sans aléas" : `tirage n° ${jeu.graine}`;
+  if (jeu.phase === "fin") {
+    const p = e.projection.profil;
+    const detail = `<small>Dette ${fmt(p.detteFinale)} % · déficit ${fmt(-p.soldeFinal)} % · effort ${p.partRecettes === null ? "nul" : Math.round(p.partRecettes * 100) + " % recettes / " + Math.round((1 - p.partRecettes) * 100) + " % dépenses"} · ${tirage}</small>`;
+    v.className = e.fin ? "verdict ko" : "verdict ok";
+    v.innerHTML = e.fin ? `Game over en ${e.fin.annee} : ${e.fin.motif}. ${detail}` : `Mandat mené à son terme en 2031. ${detail}`;
+    return;
   }
+  const etapes = { arbitrage: "réglez votre budget", vote: "vote au Parlement", bilan: "bilan de l'année" };
+  v.className = "verdict info";
+  v.innerHTML = `Budget ${Y} : ${etapes[jeu.phase]}. <small>Tour ${jeu.index + 1} sur ${ANNEES.length} · ${tirage}</small>`;
 }
 
-function rendreGraphique(partie, tendanciel, objectifs) {
+function rendreBriefing(e) {
+  const Y = annee();
+  const ref = millesime.annees[jeu.index];
+  const evts = e.evenements.filter(x => x.annee === Y);
+  const p = e.projection;
+  const avisKo = p.fin.type === "rupture";
+  const avis = avisKo
+    ? `Avec ces réglages et sans nouveau choc : ${p.fin.motif} en ${p.fin.annee}.`
+    : `Avec ces réglages et sans nouveau choc, la trajectoire tient jusqu'en 2031 (déficit ${fmt(-p.profil.soldeFinal)} % du PIB, dette ${fmt(p.profil.detteFinale)} %).`;
+  document.getElementById("briefing").innerHTML = `
+    <h2>Briefing ${Y}</h2>
+    <div class="facts"><span>Croissance prévue <b>${nombre(ref.croissanceReelle * 100, 1)} %</b></span><span>Inflation (prix du PIB) <b>${nombre(ref.deflateur * 100, 1)} %</b></span><span>Taux à 10 ans <b>${nombre(ref.tauxOat10 * 100, 1)} %</b></span><span>Objectif de déficit <b>${nombre(-ref.soldePublic * 100, 1)} %</b></span></div>
+    <ul class="events">${jeu.graine == null ? "" : evts.length === 0
+      ? `<li class="bon">Pas d'événement majeur cette année.</li>`
+      : evts.map(x => `<li class="${BONS.has(x.alea.id) ? "bon" : ""}"><strong>${x.alea.libelle}</strong><span>${x.alea.description}</span></li>`).join("")}</ul>
+    <p class="avis ${avisKo ? "ko" : ""}"><strong>Avis du Conseil budgétaire (fictif)</strong>${avis}</p>`;
+}
+
+function rendreGraphique(e) {
+  const tendanciel = M.simuler({ millesime });
+  const { objectifs } = M.trajectoires(millesime);
   const largeur = document.getElementById("chart").clientWidth || 560;
   const W = Math.max(300, Math.min(560, largeur)), H = W < 420 ? 220 : 240, ml = 34, mr = 14, mt = 12, mb = 26;
-  const joueur = partie.annees.map(a => a.resultat.dette);
-  const series = [tendanciel.map(r => r.dette), objectifs.map(r => r.dette), joueur];
-  const tous = series.flat().concat([millesime.initial.dette]);
+  const joues = e.joues.map(a => a.resultat);
+  const proj = e.projection.annees.map(a => a.resultat).filter(r => r.annee >= (joues.at(-1)?.annee ?? INITIALE));
+  const tous = [...tendanciel, ...objectifs, ...e.projection.annees.map(a => a.resultat)].map(r => r.dette).concat([millesime.initial.dette]);
   const lo = Math.floor(Math.min(...tous) * 100 / 2) * 2, hi = Math.ceil(Math.max(...tous) * 100 / 2) * 2;
-  const xs = [millesime.initial.annee, ...ANNEES];
+  const xs = [INITIALE, ...ANNEES];
   const x = an => ml + (an - xs[0]) / (xs.at(-1) - xs[0]) * (W - ml - mr);
   const y = d => mt + (hi - d * 100) / (hi - lo) * (H - mt - mb);
-  const path = vals => [millesime.initial.dette, ...vals].map((d, k) => `${k ? "L" : "M"}${x(xs[k]).toFixed(1)},${y(d).toFixed(1)}`).join("");
+  const chemin = pts => pts.map((p, k) => `${k ? "L" : "M"}${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`).join("");
+  const depart = [[INITIALE, millesime.initial.dette]];
   let grid = "";
   const pas = (hi - lo) > 10 ? 4 : 2;
   for (let v = lo; v <= hi; v += pas) grid += `<line x1="${ml}" x2="${W - mr}" y1="${y(v / 100)}" y2="${y(v / 100)}" stroke="var(--line)"/><text x="${ml - 6}" y="${y(v / 100) + 4}" text-anchor="end" font-size="11" fill="var(--muted)" font-family="var(--font-data)">${v}</text>`;
   const ticks = xs.map(a => `<text x="${x(a)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)" font-family="var(--font-data)">${a}</text>`).join("");
-  const fin = partie.annees.at(-1).resultat;
-  const marque = partie.fin.type === "rupture"
-    ? `<circle cx="${x(fin.annee)}" cy="${y(fin.dette)}" r="6" fill="var(--ko)"/><text x="${x(fin.annee) - 9}" y="${y(fin.dette) - 10}" text-anchor="end" font-size="11" fill="var(--ko)" font-family="var(--font-data)">game over</text>`
-    : `<circle cx="${x(fin.annee)}" cy="${y(fin.dette)}" r="5" fill="var(--accent)"/>`;
+  const dernier = joues.at(-1);
+  const projDepart = dernier ? [[dernier.annee, dernier.dette]] : depart;
+  const marque = e.fin && dernier
+    ? `<circle cx="${x(dernier.annee)}" cy="${y(dernier.dette)}" r="6" fill="var(--ko)"/><text x="${x(dernier.annee) - 9}" y="${y(dernier.dette) - 10}" text-anchor="end" font-size="11" fill="var(--ko)" font-family="var(--font-data)">game over</text>`
+    : dernier ? `<circle cx="${x(dernier.annee)}" cy="${y(dernier.dette)}" r="5" fill="var(--accent)"/>` : "";
   document.getElementById("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trajectoires de dette publique en % du PIB, ${xs[0]} à ${xs.at(-1)}">
     ${grid}${ticks}
-    <path d="${path(series[0])}" fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="6 5"/>
-    <path d="${path(series[1])}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="2 4"/>
-    <path d="${path(joueur)}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
+    <path d="${chemin(depart.concat(tendanciel.map(r => [r.annee, r.dette])))}" fill="none" stroke="var(--ref)" stroke-width="2" stroke-dasharray="6 5"/>
+    <path d="${chemin(depart.concat(objectifs.map(r => [r.annee, r.dette])))}" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="2 4"/>
+    ${e.fin ? "" : `<path d="${chemin(projDepart.concat(proj.filter(r => !dernier || r.annee > dernier.annee).map(r => [r.annee, r.dette])))}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="5 4" opacity=".7"/>`}
+    <path d="${chemin(depart.concat(joues.map(r => [r.annee, r.dette])))}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linejoin="round"/>
     ${marque}</svg>`;
 }
 
-function rendreEvenements(evenements, partie) {
-  const ul = document.getElementById("events");
-  const derniere = partie.annees.at(-1).resultat.annee;
-  const visibles = evenements.filter(e => e.annee <= derniere);
-  ul.hidden = graine === null;
-  ul.innerHTML = graine === null ? "" : visibles.length === 0
-    ? `<li class="bon">Aucun aléa ne survient pendant ce mandat (tirage n° ${graine}).</li>`
-    : visibles.map(e => `<li class="${BONS.has(e.alea.id) ? "bon" : ""}"><b>${e.annee}</b><strong>${e.alea.libelle}</strong><span>${e.alea.description}</span></li>`).join("");
-}
-
-function rendreTableau(partie, evenements) {
-  const lignes = partie.annees.map(({ resultat: r, vote: v }) => `<tr>
-    <td class="num">${r.annee}${evenements.some(e => e.annee === r.annee) ? " ⚡" : ""}</td>
-    <td><span class="pill ${v.issue === "adopte" ? "ok" : v.issue === "rejete" ? "ko" : "warn"}" title="${v.retire > 0 ? md(-v.retire).replace("−", "") + " retirés par le Parlement" : ""}">${ISSUES[v.issue]}${v.retire > 0.05 ? " −" + Math.round(v.retire) : ""}</span></td>
-    <td><input type="checkbox" id="f-${r.annee}" data-annee="${r.annee}" ${decisions[r.annee] === "forcer" ? "checked" : ""} aria-label="Passer en force en ${r.annee}"></td>
+function rendreTableau(e) {
+  if (e.joues.length === 0) { document.getElementById("table").innerHTML = `<caption class="note" style="text-align:left">Les années votées et exécutées s'afficheront ici.</caption>`; return; }
+  const lignes = e.joues.map(({ resultat: r, vote: v }) => `<tr>
+    <td class="num">${r.annee}${e.evenements.some(x => x.annee === r.annee) ? " ⚡" : ""}</td>
+    <td><span class="pill ${v.issue === "adopte" ? "ok" : v.issue === "rejete" ? "ko" : "warn"}">${ISSUES[v.issue]}${v.retire > 0.05 ? " −" + Math.round(v.retire) : ""}</span></td>
     <td class="num ${r.soldePublic < r.soldeObjectif ? "bad" : ""}">${fmt(r.soldePublic)}</td>
     <td class="num">${fmt(r.soldeObjectif)}</td>
     <td class="num">${fmt(r.dette)}</td>
@@ -307,56 +353,95 @@ function rendreTableau(partie, evenements) {
     <td class="num">${fmt(r.effetNet, 2)}</td>
     <td class="num ${r.ecartIG > 0 ? "bad" : ""}">${fmt(r.ecartIG, 2)}</td>
     <td class="num">${fmt(r.croissanceReelle)}</td></tr>`).join("");
-  document.getElementById("table").innerHTML = `<thead><tr><th>Année</th><th>Vote</th><th>49.3</th><th>Solde</th><th>Objectif</th><th>Dette</th><th>Brut</th><th>Net</th><th>i − g</th><th>Croiss.</th></tr></thead><tbody>${lignes}</tbody>`;
+  document.getElementById("table").innerHTML = `<thead><tr><th>Année</th><th>Vote</th><th>Solde</th><th>Objectif</th><th>Dette</th><th>Brut</th><th>Net</th><th>i − g</th><th>Croiss.</th></tr></thead><tbody>${lignes}</tbody>`;
 }
 
-function rendre() {
-  const mes = mesures();
-  const evenements = graine === null ? [] : M.tirerAleas(graine, ANNEES);
-  const partie = M.jouerPartie({ millesime, mesures: mes, decisions, chocs: M.chocsDepuisEvenements(evenements) });
-  const { objectifs } = M.trajectoires(millesime);
-  const tendanciel = M.simuler({ millesime });
-  const en2031 = id => Math.round((mes.find(m => m.levier === id)?.montants[ANNEES.at(-1)] ?? 0) * 10) / 10;
+function rendreReglages(e) {
+  const Y = annee();
+  const mes = M.mesuresDepuisHistorique({ ...jeu.historique, [Y]: jeu.reglages }, ANNEES);
+  const montant = id => mes.find(m => m.levier === id)?.montants[Y] ?? 0;
   for (const r of M.REGLAGES) {
-    const v = etat[r.levier], montant = en2031(r.levier), o = document.getElementById("o-" + r.levier);
+    const v = jeu.reglages[r.levier], m = montant(r.levier), o = document.getElementById("o-" + r.levier);
     o.textContent = valeurTexte(r, v);
-    o.className = montant > 0 ? "pos" : montant < 0 ? "neg" : "";
+    o.className = m > 0 ? "pos" : m < 0 ? "neg" : "";
     const ref = r.reference === 0 ? "" : ` · réf. ${valeurTexte(r, r.reference)}`;
-    document.getElementById("p-" + r.levier).textContent = montant === 0
-      ? `Inchangé${ref}`
-      : `${md(montant)} en 2031, ${parHab(montant)}${ref}`;
+    document.getElementById("p-" + r.levier).textContent = Math.abs(m) < 0.05 ? `Aucun effet en ${Y}${ref}` : `${md(m)} en ${Y}, ${parHab(m)}${ref}`;
   }
-  const tot = f => M.LEVIERS.filter(l => l.famille === f).reduce((s, l) => s + en2031(l.id), 0);
+  const tot = f => M.LEVIERS.filter(l => l.famille === f).reduce((s, l) => s + montant(l.id), 0);
   document.getElementById("tot-recettes").textContent = md(tot("recettes"));
   document.getElementById("tot-depenses").textContent = md(tot("depenses"));
   const total = tot("recettes") + tot("depenses");
-  const pib2031 = tendanciel.at(-1).pibNominal;
-  document.getElementById("summary").innerHTML = `<span>Effort total <b>${md(total)}</b></span><span>soit <b>${fmt(total / pib2031)} pt</b> de PIB</span><span><b>${parHab(total)}</b></span>`;
-  rendreVerdict(partie);
-  rendreJauges(partie);
-  rendreGraphique(partie, tendanciel, objectifs);
-  rendreTableau(partie, evenements);
-  rendreEvenements(evenements, partie);
-  document.getElementById("aleas-etat").textContent = graine === null ? "Aléas désactivés" : `Tirage n° ${graine}`;
-  document.getElementById("aleas-off").hidden = graine === null;
-  document.getElementById("aleas-tirer").textContent = graine === null ? "Tirer les aléas" : "Nouveau tirage";
-  document.querySelectorAll("#table input[data-annee]").forEach(c => c.addEventListener("change", e => {
-    const a = Number(e.target.dataset.annee);
-    if (e.target.checked) decisions[a] = "forcer"; else delete decisions[a];
-    rendre();
-  }));
+  const pib = millesime.annees[jeu.index] ? e.projection.annees.find(a => a.resultat.annee === Y)?.resultat.pibNominal : null;
+  document.getElementById("titre-reglages").textContent = `Vos réglages pour ${Y}`;
+  document.getElementById("summary").innerHTML = `<span>Effort en ${Y} <b>${md(total)}</b></span>${pib ? `<span>soit <b>${fmt(total / pib)} pt</b> de PIB</span>` : ""}<span><b>${parHab(total)}</b></span>`;
+  document.getElementById("levers").setAttribute("aria-disabled", jeu.phase === "arbitrage" ? "false" : "true");
+  document.querySelectorAll("#levers input").forEach(i => i.disabled = jeu.phase !== "arbitrage");
 }
 
-const PLAN = { sante_ondam: 1.5, retraites: 1, niches: 25, collectivites: 1.8, impot_societes: 27, patrimoine: 40, csg_cotisations: 9.7, masse_salariale: -0.5, aides_transferts: 1 };
-document.getElementById("probas").innerHTML = M.ALEAS.map(a => `<li>${a.libelle} : ${Math.round(a.probabilite * 100)} % par an (${a.precedents})</li>`).join("");
-document.getElementById("aleas-tirer").addEventListener("click", () => { graine = Math.floor(Math.random() * 1e6); rendre(); });
-document.getElementById("aleas-off").addEventListener("click", () => { graine = null; rendre(); });
+function rendrePhase(e) {
+  const Y = annee();
+  const box = document.getElementById("phase");
+  const a = e.projection.annees.find(x => x.resultat.annee === Y);
+  if (jeu.phase === "arbitrage") {
+    box.innerHTML = `<h3>Budget ${Y}</h3><p>Ajustez vos réglages ci-dessous. Le Conseil budgétaire réagit en direct ; le Parlement tranchera au vote.</p>
+      <div class="actions"><button type="button" class="primary" data-action="vote">Soumettre le budget ${Y} au Parlement</button></div>`;
+  } else if (jeu.phase === "vote") {
+    const v = a.vote;
+    const texte = {
+      adopte: `Le Parlement adopte votre budget. Acceptabilité : ${Math.round(v.indiceAvant)} → ${Math.round(v.indiceApres)}.`,
+      amende: `Le Parlement amende votre budget et retire ${md(v.retire).replace("+", "")} de mesures, à commencer par les plus impopulaires. Acceptabilité : ${Math.round(v.indiceAvant)} → ${Math.round(v.indiceApres)}.`,
+      rejete: `Le Parlement rejette votre budget : une loi spéciale reconduit celui de l'an dernier, sans aucune mesure nouvelle (${md(v.retire).replace("+", "")} perdus).`,
+      force: `Vous engagez le 49.3 : tout passe, mais l'acceptabilité tombe de ${Math.round(v.indiceAvant)} à ${Math.round(v.indiceApres)}.${v.indiceApres < 20 ? " Une motion de censure sera adoptée." : ""}`,
+    }[v.issue];
+    const peutForcer = v.issue === "amende" || v.issue === "rejete";
+    box.innerHTML = `<h3>Vote du budget ${Y} : ${ISSUES[v.issue]}</h3><p>${texte}</p>
+      <div class="actions">
+        <button type="button" class="primary" data-action="executer">${v.issue === "adopte" || v.issue === "force" ? "Exécuter le budget" : "Accepter le vote"}</button>
+        ${peutForcer ? `<button type="button" data-action="forcer">Passer en force (49.3)</button>` : ""}
+        ${v.issue === "force" ? `<button type="button" data-action="renoncer">Renoncer au 49.3</button>` : ""}
+        <button type="button" data-action="retour">Revenir aux réglages</button>
+      </div>`;
+  } else if (jeu.phase === "bilan") {
+    const r = a.resultat, j = a.jauges;
+    box.innerHTML = `<h3>Bilan ${Y}</h3>
+      <dl class="kv"><dt>Effet brut de vos mesures</dt><dd>${fmt(r.effetBrut, 2)} pt de PIB</dd><dt>Effet net</dt><dd>${fmt(r.effetNet, 2)} pt de PIB</dd>
+      <dt>Déficit</dt><dd>${fmt(-r.soldePublic)} % (objectif ${fmt(-r.soldeObjectif)} %)</dd><dt>Dette</dt><dd>${fmt(r.dette)} %</dd><dt>Croissance</dt><dd>${fmt(r.croissanceReelle)} %</dd></dl>
+      ${j.europe.avertissement ? `<p>Bruxelles vous adresse un avertissement : l'effort est insuffisant. Sanction si rien ne change l'an prochain.</p>` : ""}
+      <div class="actions"><button type="button" class="primary" data-action="suivant">${jeu.index < ANNEES.length - 1 ? `Passer à ${ANNEES[jeu.index + 1]}` : "Voir le bilan du mandat"}</button></div>`;
+  } else {
+    box.innerHTML = `<h3>${e.fin ? "Fin de partie" : "Fin du mandat"}</h3><p>${e.fin ? "Rejouez le même tirage pour tenter une autre stratégie, ou lancez une nouvelle partie." : "Bravo. Comparez votre trajectoire à l'objectif du Gouvernement et à la politique inchangée sur le graphique."}</p>
+      <div class="actions">${jeu.graine != null ? `<button type="button" class="primary" data-action="rejouer">Rejouer le même tirage</button>` : ""}<button type="button" data-action="nouvelle">Nouvelle partie avec aléas</button><button type="button" data-action="sans-aleas">Nouvelle partie sans aléas</button></div>`;
+  }
+}
+
+function rendre() {
+  const e = etat();
+  rendreEtapes(e); rendreBandeau(e); rendreJauges(e); rendreBriefing(e); rendreGraphique(e); rendreTableau(e); rendreReglages(e); rendrePhase(e);
+}
+
+document.getElementById("phase").addEventListener("click", ev => {
+  const action = ev.target.closest("button")?.dataset.action;
+  if (!action) return;
+  const Y = annee();
+  if (action === "vote") jeu.phase = "vote";
+  else if (action === "retour") { delete jeu.decisions[Y]; jeu.phase = "arbitrage"; }
+  else if (action === "forcer") jeu.decisions[Y] = "forcer";
+  else if (action === "renoncer") delete jeu.decisions[Y];
+  else if (action === "executer") {
+    jeu.historique[Y] = { ...jeu.reglages };
+    jeu.phase = "bilan";
+    if (etat().fin) jeu.phase = "fin";
+  } else if (action === "suivant") {
+    if (jeu.index < ANNEES.length - 1) { jeu.index += 1; jeu.phase = "arbitrage"; } else jeu.phase = "fin";
+  } else if (action === "rejouer") return nouvellePartie(jeu.graine);
+  else if (action === "nouvelle") return nouvellePartie(Math.floor(Math.random() * 1e6));
+  else if (action === "sans-aleas") return nouvellePartie(null);
+  rendre();
+  document.getElementById("phase").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+});
+
 construireLeviers();
-document.getElementById("preset-plan").addEventListener("click", () => appliquer(PLAN));
-document.getElementById("preset-brutal").addEventListener("click", () => appliquer({ tva: 24, retraites: 2, masse_salariale: -2 }, true));
-document.getElementById("immediat").addEventListener("change", e => { immediat = e.target.checked; rendre(); });
-document.getElementById("reset").addEventListener("click", () => appliquer({}));
-rendre();
+nouvellePartie(Math.floor(Math.random() * 1e6));
 let redim;
 addEventListener("resize", () => { clearTimeout(redim); redim = setTimeout(rendre, 150); });
 </script>

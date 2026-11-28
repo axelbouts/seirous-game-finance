@@ -64,6 +64,13 @@ describe("jauges", () => {
     expect(an1!.jauges.economie.chomage).toBeGreaterThan(PARAMETRES_JAUGES_DEFAUT.chomageReference);
   });
 
+  it("Europe : clause dérogatoire, aucun ajustement exigé une année de récession", () => {
+    const partie = jouerPartie({ millesime, chocs: [{ annee: 2028, croissancePts: -3 }] });
+    const [a27, a28] = partie.annees;
+    expect(a28!.resultat.croissanceReelle).toBeLessThan(0);
+    expect(a28!.jauges.europe.compteControle).toBe(a27!.jauges.europe.compteControle);
+  });
+
   it("Europe : un avertissement précède toujours la sanction", () => {
     const partie = jouerPartie({ millesime });
     const europe = partie.annees.map((a) => a.jauges.europe);

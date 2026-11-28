@@ -119,7 +119,8 @@ export function jouerPartie(entree: EntreePartie, pj: ParametresJauges = PARAMET
     const vote = votes[k]!;
     // Le solde corrigé neutralise l'effet récessif des mesures du joueur (proxy du solde structurel).
     const soldeCorrige = r.soldePublic - semiElasticite * r.ecartPib;
-    if (deficitExcessifPrec) {
+    // Clause dérogatoire : pas d'ajustement exigé une année de récession.
+    if (deficitExcessifPrec && r.croissanceReelle >= 0) {
       compteControle = Math.max(0, compteControle + pj.ajustementMinimal - (soldeCorrige - soldeCorrigePrec));
     }
     const deficitExcessif = r.soldePublic < -pj.seuilDeficit;

@@ -42,6 +42,12 @@ Le joueur règle des paramètres concrets (taux de TVA, de CSG, d'IS, indexation
 
 7 événements tirés chaque année (récession, reprise, tension ou détente des taux, flambée de l'énergie, effort de défense, catastrophe climatique), probabilités calées sur 1995-2025. Tirage déterministe par graine : la même graine rejoue la même partie (mode classe, défi du jour).
 
+### Tour par tour (`src/tour.ts`)
+
+Chaque année : briefing (conjoncture, aléa de l'année, avis d'un Conseil budgétaire fictif tiré de la projection) → réglages → vote → bilan. L'état se rejoue entièrement à partir de l'historique des réglages, des décisions de vote et de la graine : une partie se sauvegarde ou se partage comme un simple objet. Les aléas futurs restent cachés.
+
+Règles ajoutées pour que les aléas restent jouables : au plus une dégradation de note par an ; les agences ne sanctionnent pas la dette due aux chocs exogènes ; clause dérogatoire européenne les années de récession.
+
 ## Données
 
 `data/millesime-plf2027.json`, sourcé ligne à ligne :
@@ -64,4 +70,4 @@ npm run proto     # prototype web autonome : dist/budget-de-la-nation.html
 
 ## Pas encore dans le moteur
 
-Sous-leviers (niveaux 2-3), élasticités comportementales par levier, effets distributifs (OpenFisca), cartes de réformes, négociation au vote, décisions année par année.
+Sous-leviers (niveaux 2-3), élasticités comportementales par levier, effets distributifs (OpenFisca), cartes de réformes, négociation au vote, sauvegarde des parties.

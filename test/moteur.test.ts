@@ -122,6 +122,11 @@ describe("charge d'intérêts : résultat, pas levier", () => {
     const passif = simuler({ millesime });
     expect(passif.at(-1)!.degradations).toBeGreaterThan(0);
   });
+
+  it("au plus une dégradation par an, même après un choc violent", () => {
+    const r = simuler({ millesime, chocs: [{ annee: 2028, croissancePts: -8 }] });
+    r.forEach((a, k) => expect(a.degradations - (k > 0 ? r[k - 1]!.degradations : 0)).toBeLessThanOrEqual(1));
+  });
 });
 
 describe("indicateurs et robustesse", () => {

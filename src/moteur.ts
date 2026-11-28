@@ -16,6 +16,8 @@ export interface EntreeSimulation {
   chocs?: Choc[];
   parametres?: Parametres;
   reference?: ModeReference;
+  /** Interne : calcul de l'effet des chocs sur la dette, sans ajustement de l'ancre des agences. */
+  ancreBrute?: boolean;
 }
 
 const CANAUX: readonly Canal[] = ["depense", "menages", "entreprises"];
@@ -71,10 +73,21 @@ export function simuler({
   chocs = [],
   parametres = PARAMETRES_DEFAUT,
   reference = "tendanciel",
+  ancreBrute = false,
 }: EntreeSimulation): ResultatAnnee[] {
   const p = parametres;
   const { objectifs, tendanciel } = trajectoires(millesime, p);
   const ref = reference === "objectifs" ? objectifs : tendanciel;
+
+  // Les agences distinguent un choc subi d'une dérive budgétaire : leur ancre de dette est relevée
+  // de l'effet des chocs exogènes sur une trajectoire sans mesure du joueur.
+  const effetChocsDette = ref.map(() => 0);
+  if (!ancreBrute && chocs.length > 0) {
+    const base = { millesime, parametres, reference, ancreBrute: true };
+    const avec = simuler({ ...base, chocs });
+    const sans = simuler(base);
+    avec.forEach((r, t) => (effetChocsDette[t] = Math.max(0, r.dette - sans[t]!.dette)));
+  }
 
   // Mesures en % du PIB de référence, agrégées par canal et par année.
   const mesuresParCanal: Record<Canal, number[]> = { depense: [], menages: [], entreprises: [] };
@@ -147,8 +160,10 @@ export function simuler({
     // 4. Dette.
     const dette = (dettePrec * (1 + tauxApparent)) / (1 + g) - soldePrimaire + r.stockFlux;
 
-    // 5. Agences : une dégradation par palier de dérive de la dette au-dessus de la trajectoire annoncée.
-    degradations = Math.max(degradations, Math.floor(Math.max(0, dette - ancre.dette) / p.paliersDegradation));
+    // 5. Agences : une dégradation par palier de dérive de la dette au-dessus de la trajectoire annoncée,
+    //    au plus une par an (les agences ne bougent que d'un cran par revue).
+    const paliers = Math.floor(Math.max(0, dette - ancre.dette - effetChocsDette[t]!) / p.paliersDegradation);
+    if (paliers > degradations) degradations += 1;
 
     const tauxMarche = r.tauxOat10 + ecartTauxMarche;
     resultats.push({
