@@ -57,7 +57,7 @@ export const PARTIS: readonly Parti[] = [
     propositions: [
       { texte: "Impôt plancher de 2 % sur les patrimoines de plus de 100 M€ (taxe Zucman)", reglage: "taxe_tres_hauts_patrimoines", valeur: 2 },
       { texte: "Suspendre la réforme des retraites de 2023", reglage: "age_legal", valeur: 62.75, approximation: "âge figé à 62 ans et 9 mois" },
-      { texte: "Maintenir une surtaxe d'impôt sur les sociétés pour les grandes entreprises", reglage: "is_surtaxe", valeur: 20, approximation: "surtaxe de 20 % de l'IS" },
+      { texte: "Maintenir la contribution exceptionnelle des grandes entreprises à ses taux de 2025", reglage: "is_surtaxe", valeur: 7.5, approximation: "écart moyen entre les taux de 2025 (20,6 % et 41,2 %) et ceux, réduits, du PLF 2027 (15,7 % et 31,4 %)" },
     ],
     maintient: ["Indexation des pensions sur l'inflation"],
     nonRepresentables: ["Taxation des rachats d'actions"],
@@ -94,6 +94,7 @@ export const PARTIS: readonly Parti[] = [
       { texte: "Année blanche : pas de revalorisation des pensions", reglage: "retraites", valeur: 1.75, approximation: "sous-indexation d'environ l'inflation ; à remettre à zéro l'année suivante pour un gel d'un an" },
       { texte: "Année blanche : pas de revalorisation des prestations sociales", reglage: "aides_transferts", valeur: 1.75, approximation: "même logique que pour les pensions" },
       { texte: "Doubler les franchises médicales", reglage: "franchises_medicales", valeur: 2 },
+      { texte: "Année blanche : pas de revalorisation du barème de l'impôt sur le revenu", reglage: "ir_indexation_bareme", valeur: 2, approximation: "sous-indexation d'environ l'inflation" },
     ],
     maintient: ["Âge légal à 64 ans"],
     nonRepresentables: ["Suppression de deux jours fériés"],
@@ -117,7 +118,7 @@ export const PARTIS: readonly Parti[] = [
     propositions: [
       { texte: "Baisser la TVA sur l'énergie à 5,5 %", reglage: "fiscalite_ecologique", valeur: 0, approximation: "modélisé par la suppression de la taxe carbone, d'un coût comparable (≈ 11 Md€)" },
       { texte: "Retraite à 62 ans, 60 ans pour les carrières longues", reglage: "age_legal", valeur: 62 },
-      { texte: "Taxer les superprofits des grandes entreprises", reglage: "is_surtaxe", valeur: 10, approximation: "surtaxe de 10 % de l'IS" },
+      { texte: "Taxer les superprofits des grandes entreprises", reglage: "is_surtaxe", valeur: 10, approximation: "surtaxe de 10 % de l'IS, en plus de la contribution exceptionnelle du PLF 2027" },
     ],
     maintient: [],
     nonRepresentables: ["Baisse de la contribution française au budget européen", "Réduction des dépenses liées à l'immigration"],

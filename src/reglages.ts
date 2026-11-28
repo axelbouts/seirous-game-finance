@@ -36,19 +36,21 @@ export interface Reglage {
   delai?: number;
   /** Base de calcul du rendement, affichable au joueur. */
   base: string;
-  statut: "ordre de grandeur v0" | "estimation à sourcer" | "très incertain";
+  statut: "source officielle" | "ordre de grandeur v0" | "estimation à sourcer" | "très incertain";
 }
 
 type R = Omit<Reglage, "statut"> & { statut?: Reglage["statut"] };
 const v0 = (r: R): Reglage => ({ statut: "ordre de grandeur v0", ...r });
 const n2 = (r: R): Reglage => ({ statut: "estimation à sourcer", ...r });
+const off = (r: R): Reglage => ({ statut: "source officielle", ...r });
 
 export const REGLAGES: readonly Reglage[] = [
   // ——— Impôt sur le revenu
   v0({ id: "impot_revenu", levier: "impot_revenu", libelle: "Taux du barème de l'impôt sur le revenu", unite: "pt", min: -3, max: 3, pas: 0.5, reference: 0, rendement: 5, sens: 1, mode: "niveau", base: "≈ 5 Md€ par point ajouté à chaque tranche (IR 2027 : 102,5 Md€)" }),
   n2({ id: "ir_tranche_haute", levier: "impot_revenu", libelle: "Taux de la tranche la plus haute", unite: "%", min: 41, max: 60, pas: 1, reference: 45, rendement: 0.25, sens: 1, mode: "niveau", base: "≈ 0,25 Md€ par point, après réaction des hauts revenus" }),
-  n2({ id: "ir_abattement_retraites", levier: "impot_revenu", libelle: "Abattement sur les pensions de retraite", unite: "%", min: 0, max: 10, pas: 1, reference: 10, rendement: 0.45, sens: -1, mode: "niveau", base: "coût de l'abattement de 10 % ≈ 4,5 Md€" }),
-  n2({ id: "ir_quotient_familial", levier: "impot_revenu", libelle: "Plafond du quotient familial par demi-part", unite: "€", min: 1000, max: 2500, pas: 50, reference: 1800, rendement: 0.002, sens: -1, mode: "niveau", base: "≈ 0,2 Md€ par tranche de 100 € de plafond" }),
+  off({ id: "ir_indexation_bareme", levier: "impot_revenu", libelle: "Sous-indexation du barème de l'IR sur l'inflation", unite: "pt/an", min: 0, max: 3, pas: 0.5, reference: 0, rendement: 1.9, sens: 1, mode: "rythme", base: "ne pas indexer le barème (inflation 2,1 %) rapporterait près de 4 Md€ (PLF 2027, exposé des motifs de l'article 2)" }),
+  n2({ id: "ir_abattement_retraites", levier: "impot_revenu", libelle: "Plafond de l'abattement de 10 % sur les pensions, par foyer", unite: "€", min: 0, max: 4500, pas: 50, reference: 3000, rendement: 0.0012, sens: -1, mode: "niveau", base: "plafond ramené de 4 439 € à 3 000 € par le PLF 2027 (article 3) ; rendement non chiffré par le PLF, ≈ 1,2 Md€ par tranche de 1 000 €" }),
+  n2({ id: "ir_quotient_familial", levier: "impot_revenu", libelle: "Plafond du quotient familial par demi-part", unite: "€", min: 1000, max: 2500, pas: 5, reference: 1845, rendement: 0.002, sens: -1, mode: "niveau", base: "plafond 2027 : 1 845 € (PLF 2027, article 2) ; ≈ 0,2 Md€ par tranche de 100 €" }),
   n2({ id: "ir_pfu", levier: "impot_revenu", libelle: "Taux d'impôt du prélèvement forfaitaire unique (flat tax)", unite: "%", min: 10, max: 25, pas: 0.5, reference: 12.8, rendement: 0.4, sens: 1, mode: "niveau", base: "≈ 0,4 Md€ par point, revenus du capital, après comportements" }),
   // ——— TVA
   v0({ id: "tva", levier: "tva", libelle: "Taux normal de TVA", unite: "%", min: 17, max: 25, pas: 0.5, reference: 20, rendement: 7, sens: 1, mode: "niveau", base: "≈ 7 Md€ par point de taux normal" }),
@@ -56,7 +58,7 @@ export const REGLAGES: readonly Reglage[] = [
   n2({ id: "tva_reduit", levier: "tva", libelle: "Taux réduit de TVA (alimentation, énergie)", unite: "%", min: 5, max: 10, pas: 0.5, reference: 5.5, rendement: 2.3, sens: 1, mode: "niveau", base: "≈ 2,3 Md€ par point" }),
   // ——— Impôt sur les sociétés
   v0({ id: "impot_societes", levier: "impot_societes", libelle: "Taux normal de l'impôt sur les sociétés", unite: "%", min: 15, max: 33, pas: 1, reference: 25, rendement: 2, sens: 1, mode: "niveau", base: "≈ 2 Md€ par point, après effets de base (IS 2027 : 58,5 Md€)" }),
-  n2({ id: "is_surtaxe", levier: "impot_societes", libelle: "Surtaxe sur l'IS des grandes entreprises", unite: "% de l'IS", min: 0, max: 40, pas: 5, reference: 0, rendement: 0.25, sens: 1, mode: "niveau", base: "IS des entreprises de plus de 1 Md€ de chiffre d'affaires ≈ 25 Md€" }),
+  n2({ id: "is_surtaxe", levier: "impot_societes", libelle: "Surtaxe d'IS supplémentaire des grandes entreprises", unite: "% de l'IS", min: 0, max: 40, pas: 2.5, reference: 0, rendement: 0.25, sens: 1, mode: "niveau", base: "en plus de la contribution exceptionnelle reconduite pour 2027 à 15,7 % et 31,4 % de l'IS (PLF 2027, article 15) ; IS des grandes entreprises ≈ 25 Md€" }),
   n2({ id: "is_cir", levier: "impot_societes", libelle: "Taux du crédit d'impôt recherche", unite: "%", min: 0, max: 30, pas: 1, reference: 30, rendement: 0.25, sens: -1, mode: "niveau", base: "coût du CIR ≈ 7,5 Md€" }),
   // ——— CSG et cotisations
   v0({ id: "csg_cotisations", levier: "csg_cotisations", libelle: "Taux de CSG sur les revenus d'activité", unite: "%", min: 7.2, max: 11.2, pas: 0.1, reference: 9.2, rendement: 14, sens: 1, mode: "niveau", base: "≈ 14 Md€ par point de CSG" }),

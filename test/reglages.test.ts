@@ -55,10 +55,16 @@ describe("niveau 2 : sous-leviers", () => {
     expect(mesures[0]!.montants[2027]).toBeCloseTo(7 + 2.3, 9);
   });
 
-  it("supprimer l'abattement de 10 % des retraités rapporte environ 4,5 Md€", () => {
+  it("supprimer l'abattement des retraités, déjà plafonné à 3 000 € par le PLF 2027, rapporte environ 3,6 Md€", () => {
     const [m] = mesuresDepuisReglages({ ir_abattement_retraites: 0 }, annees, "immediate");
     expect(m!.levier).toBe("impot_revenu");
-    expect(m!.montants[2027]).toBeCloseTo(4.5, 9);
+    expect(m!.montants[2027]).toBeCloseTo(3.6, 9);
+  });
+
+  it("ne pas indexer le barème une année rapporte près de 4 Md€, durablement (PLF 2027, article 2)", () => {
+    const montants = montantsParSousLevier({ 2027: { ir_indexation_bareme: 2.1 }, 2028: { ir_indexation_bareme: 0 } }, annees).get("ir_indexation_bareme")!;
+    expect(montants[2027]!).toBeCloseTo(4, 0);
+    expect(montants[2031]).toBe(montants[2027]);
   });
 
   it("l'âge légal monte en charge sur 4 ans", () => {
