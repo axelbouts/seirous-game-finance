@@ -48,6 +48,10 @@ Chaque année : briefing (conjoncture, aléa de l'année, avis d'un Conseil budg
 
 Règles ajoutées pour que les aléas restent jouables : au plus une dégradation de note par an ; les agences ne sanctionnent pas la dette due aux chocs exogènes ; clause dérogatoire européenne les années de récession.
 
+### Mesures en langage naturel (`src/langage.ts`)
+
+Le joueur décrit une mesure (« supprimer l'abattement de 10 % des retraités »). Claude la **traduit** en positions des réglages existants, sans rien chiffrer lui-même ; le moteur calcule l'effet avec ses hypothèses publiées. La réponse est validée (leviers connus, bornes, pas) et l'effet prévisualisé avant application. Dans le prototype, cela passe par la capacité `sample` de l'artifact, sur le compte Claude du joueur.
+
 ## Données
 
 `data/millesime-plf2027.json`, sourcé ligne à ligne :

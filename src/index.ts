@@ -9,3 +9,4 @@ export * from "./vote";
 export * from "./reglages";
 export * from "./aleas";
 export * from "./tour";
+export * from "./langage";

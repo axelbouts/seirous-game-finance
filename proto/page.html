@@ -36,6 +36,7 @@
   --ok-bg: #16302a; --warn-bg: #33270f; --ko-bg: #3a1a1d; --ref: #5d6680; color-scheme: dark;
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
@@ -138,6 +139,15 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .kv { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 4px 16px; font-size: 13.5px; }
 .kv dt { color: var(--muted); }
 .kv dd { margin: 0; font-family: var(--font-data); }
+.nl { display: grid; gap: 8px; padding: 12px; border: 1px dashed var(--accent); border-radius: 10px; }
+.nl label { font: 600 14px/1.2 var(--font-body); }
+.nl textarea { font: 14px/1.4 var(--font-body); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); resize: vertical; width: 100%; }
+.nl textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nl .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#nl-res { display: grid; gap: 8px; font-size: 13.5px; }
+#nl-res ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; }
+#nl-res .sub { color: var(--muted); font-size: 12.5px; }
+#nl-res .effet { background: var(--accent-soft); border-radius: 8px; padding: 8px 10px; }
 #levers[aria-disabled="true"] { opacity: .55; pointer-events: none; }
 </style>
 <div class="wrap">
@@ -178,6 +188,12 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
         <div style="display:grid;gap:8px">
           <h2 id="titre-reglages">Vos réglages</h2>
           <div class="summary" id="summary"></div>
+        </div>
+        <div class="nl" id="nl" hidden>
+          <label for="nl-texte">Décrire une mesure</label>
+          <textarea id="nl-texte" rows="2" maxlength="2000" placeholder="Ex. : supprimer l'abattement de 10 % sur les pensions, ou recruter 10 000 infirmiers par an"></textarea>
+          <div class="actions"><button type="button" id="nl-go" class="primary">Traduire en réglages</button><button type="button" id="nl-stop" hidden>Arrêter</button></div>
+          <div id="nl-res" aria-live="polite"></div>
         </div>
         <div id="levers"></div>
       </div>
@@ -417,6 +433,9 @@ function rendrePhase(e) {
 function rendre() {
   const e = etat();
   rendreEtapes(e); rendreBandeau(e); rendreJauges(e); rendreBriefing(e); rendreGraphique(e); rendreTableau(e); rendreReglages(e); rendrePhase(e);
+  const nlBox = document.getElementById("nl");
+  const visible = !!sample && jeu.phase === "arbitrage";
+  if (nlBox.hidden === visible) { nlBox.hidden = !visible; if (!visible) document.getElementById("nl-res").replaceChildren(); }
 }
 
 document.getElementById("phase").addEventListener("click", ev => {
@@ -439,6 +458,90 @@ document.getElementById("phase").addEventListener("click", ev => {
   rendre();
   document.getElementById("phase").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
+
+// --- Mesures en langage naturel : Claude traduit en réglages, le moteur chiffre. ---
+let sample = null;
+let proposition = null;
+let ctlNl = null;
+const nl = id => document.getElementById(id);
+const el = (tag, texte, cls) => { const e = document.createElement(tag); if (texte != null) e.textContent = texte; if (cls) e.className = cls; return e; };
+const ERREURS_NL = {
+  not_granted: "Vous n'avez pas autorisé cette page à utiliser Claude.",
+  rate_limited: "Trop de demandes pour l'instant : réessayez dans un moment.",
+  refused: "Claude n'a pas traité cette demande. Reformulez la mesure.",
+  invalid_json: "La réponse était illisible. Réessayez ou reformulez.",
+  session_expired: "Reconnectez-vous à Claude pour utiliser cette fonction.",
+};
+
+function apercu(reglagesModifies) {
+  const Y = annee();
+  const base = { millesime, decisions: jeu.decisions, graine: jeu.graine ?? undefined, anneeRevelee: Y, anneeJouee: Y - 1 };
+  const avant = M.etatPartie({ ...base, historique: { ...jeu.historique, [Y]: jeu.reglages } }).projection;
+  const apres = M.etatPartie({ ...base, historique: { ...jeu.historique, [Y]: reglagesModifies } }).projection;
+  const an = (p) => p.annees.find(a => a.resultat.annee === Y);
+  const lignes = [];
+  if (an(avant) && an(apres)) {
+    lignes.push(`Déficit ${Y} : ${fmt(-an(avant).resultat.soldePublic)} % → ${fmt(-an(apres).resultat.soldePublic)} %`);
+    lignes.push(`Vote prévu : ${ISSUES[an(apres).vote.issue]}${an(apres).vote.retire > 0.05 ? ` (${md(an(apres).vote.retire).replace("+", "")} retirés)` : ""}`);
+  }
+  const fin = p => p.fin.type === "rupture" ? `game over en ${p.fin.annee}` : `déficit ${fmt(-p.profil.soldeFinal)} %, dette ${fmt(p.profil.detteFinale)} %`;
+  lignes.push(`Fin de mandat (sans nouveau choc) : ${fin(avant)} → ${fin(apres)}`);
+  return lignes;
+}
+
+function afficherProposition(t) {
+  const res = nl("nl-res");
+  res.replaceChildren();
+  if (t.changements.length === 0) {
+    res.append(el("p", t.horsCatalogue || "Aucun réglage ne correspond à cette mesure."));
+    return;
+  }
+  const modifies = { ...jeu.reglages };
+  const ul = el("ul");
+  for (const c of t.changements) {
+    const r = M.reglage(c.levier);
+    modifies[c.levier] = c.valeur;
+    const li = el("li");
+    li.append(el("strong", `${r.libelle} : ${valeurTexte(r, jeu.reglages[c.levier])} → ${valeurTexte(r, c.valeur)}`));
+    if (c.pourquoi) li.append(el("div", c.pourquoi, "sub"));
+    ul.append(li);
+  }
+  res.append(el("p", "Traduction proposée :"), ul);
+  if (t.limites) res.append(el("p", "Limites : " + t.limites, "sub"));
+  if (t.ecartes.length) res.append(el("p", "Ajusté : " + t.ecartes.join(" ; "), "sub"));
+  const effet = el("div", null, "effet");
+  for (const l of apercu(modifies)) effet.append(el("div", l));
+  res.append(effet);
+  const actions = el("div", null, "actions");
+  const ok = el("button", "Appliquer ces réglages", "primary"); ok.type = "button";
+  const non = el("button", "Ignorer"); non.type = "button";
+  ok.onclick = () => { jeu.reglages = modifies; delete jeu.decisions[annee()]; synchroniserCurseurs(); res.replaceChildren(el("p", "Réglages appliqués.", "sub")); rendre(); };
+  non.onclick = () => res.replaceChildren();
+  actions.append(ok, non);
+  res.append(actions, el("p", "Traduction faite par Claude ; les effets sont calculés par le moteur du jeu.", "sub"));
+  proposition = modifies;
+}
+
+nl("nl-go").addEventListener("click", async () => {
+  const texte = nl("nl-texte").value.trim();
+  if (!texte || !sample) return;
+  ctlNl = new AbortController();
+  nl("nl-go").disabled = true; nl("nl-stop").hidden = false;
+  nl("nl-res").replaceChildren(el("p", "Claude traduit votre mesure…", "sub"));
+  try {
+    const brut = await sample.json(M.consigneTraduction(texte, annee(), jeu.reglages), { signal: ctlNl.signal });
+    afficherProposition(M.validerTraduction(brut));
+  } catch (e) {
+    if (e?.code === "not_granted" || e?.code === "sampling_disabled") nl("nl").hidden = true;
+    nl("nl-res").replaceChildren(e?.code === "cancelled" ? "" : el("p", ERREURS_NL[e?.code] || "La traduction a échoué. Réessayez.", "sub"));
+  } finally {
+    nl("nl-go").disabled = false; nl("nl-stop").hidden = true;
+  }
+});
+nl("nl-stop").addEventListener("click", () => ctlNl?.abort());
+nl("nl-texte").addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) nl("nl-go").click(); });
+
+if (window.claude?.use) window.claude.use("sample").then(s => { sample = s; rendre(); }).catch(() => {});
 
 construireLeviers();
 nouvellePartie(Math.floor(Math.random() * 1e6));
