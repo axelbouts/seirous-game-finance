@@ -34,7 +34,12 @@ export function soldePrimaireStabilisant(dettePrec: number, i: number, g: number
 
 /** Trajectoire tendancielle : solde primaire figé après la dernière année officielle. */
 function scenarioTendanciel(millesime: Millesime, objectifs: AnneeReference[], partRefinancement: number): AnneeReference[] {
-  const derniereOfficielle = millesime.annees.reduce((k, a, idx) => (a.dette !== undefined ? idx : k), -1);
+  // Le figement part de la dernière prévision (l'année du PLF), pas des objectifs annoncés au-delà.
+  const aNature = millesime.annees.some((a) => a.nature !== undefined);
+  const derniereOfficielle = millesime.annees.reduce(
+    (k, a, idx) => ((aNature ? a.nature === "prevision" : a.dette !== undefined) ? idx : k),
+    -1,
+  );
   if (derniereOfficielle < 0 || derniereOfficielle === objectifs.length - 1) return objectifs;
   const spFige = objectifs[derniereOfficielle]!.soldePrimaire;
 

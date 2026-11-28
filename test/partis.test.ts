@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { etatPartie, ordreDesPartis, PARTIS, politiqueDuParti, reglagesDeReference, verifierPartis } from "../src";
+import { etatPartie, mesuresDepuisHistorique, ordreDesPartis, PARTIS, politiqueDuParti, reglagesDeReference, retoursApresUnAn, verifierPartis } from "../src";
 import { millesime } from "./outils";
 
 describe("conseil des partis", () => {
@@ -21,6 +21,15 @@ describe("conseil des partis", () => {
     const r = politiqueDuParti("rn");
     expect(r.age_legal).toBe(62);
     expect(r.tva).toBe(reglagesDeReference().tva);
+  });
+
+  it("une année blanche ne dure qu'un an : ses réglages reviennent à la référence l'année suivante", () => {
+    const retours = retoursApresUnAn("modem");
+    expect(Object.keys(retours).sort()).toEqual(["aides_transferts", "ir_indexation_bareme", "retraites"]);
+    const ponctuel = mesuresDepuisHistorique({ 2027: politiqueDuParti("modem"), 2028: retours }, [2027, 2028, 2029, 2030, 2031]);
+    const permanent = mesuresDepuisHistorique({ 2027: politiqueDuParti("modem") }, [2027, 2028, 2029, 2030, 2031]);
+    const total = (m: typeof ponctuel) => m.reduce((s, x) => s + (x.montants[2031] ?? 0), 0);
+    expect(total(ponctuel)).toBeLessThan(total(permanent) / 2);
   });
 
   it("l'ordre de présentation est mélangé, mais stable pour une même partie", () => {

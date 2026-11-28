@@ -91,6 +91,8 @@ export interface AnneeMillesime {
   stockFlux?: number;
   tauxOat10: number;
   statut: string;
+  /** prevision : année du PLF ; objectif : trajectoire annoncée ; hypothese : prolongation. */
+  nature?: "prevision" | "objectif" | "hypothese";
 }
 
 export interface Millesime {

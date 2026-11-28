@@ -258,7 +258,7 @@ const valeurTexte = (r, v) => `${r.reference === 0 && v > 0 ? "+" : v < 0 ? "−
 
 let jeu;
 function nouvellePartie(graine) {
-  jeu = { graine, historique: {}, decisions: {}, index: 0, phase: "arbitrage", reglages: { ...REFERENCES } };
+  jeu = { graine, historique: {}, decisions: {}, retours: {}, index: 0, phase: "arbitrage", reglages: { ...REFERENCES } };
   synchroniserCurseurs();
   rendre();
 }
@@ -509,7 +509,15 @@ document.getElementById("phase").addEventListener("click", ev => {
     jeu.phase = "bilan";
     if (etat().fin) jeu.phase = "fin";
   } else if (action === "suivant") {
-    if (jeu.index < ANNEES.length - 1) { jeu.index += 1; jeu.phase = "arbitrage"; } else jeu.phase = "fin";
+    if (jeu.index < ANNEES.length - 1) {
+      jeu.index += 1; jeu.phase = "arbitrage";
+      const retours = jeu.retours[annee()];
+      if (retours) {
+        Object.assign(jeu.reglages, retours);
+        synchroniserCurseurs();
+        setTimeout(() => { document.getElementById("info-reglages").textContent = "Les mesures d'un an de l'année précédente sont revenues à leur référence."; }, 0);
+      }
+    } else jeu.phase = "fin";
   } else if (action === "rejouer") return nouvellePartie(jeu.graine);
   else if (action === "nouvelle") return nouvellePartie(Math.floor(Math.random() * 1e6));
   else if (action === "sans-aleas") return nouvellePartie(null);
@@ -537,12 +545,14 @@ function ouvrirConseil() {
       const li = el("li", p.texte);
       li.append(el("span", `${r.libelle} : ${valeurTexte(r, jeu.reglages[p.reglage])} → ${valeurTexte(r, p.valeur)}`, "reg"));
       if (p.approximation) li.append(el("span", "Approximation : " + p.approximation, "approx"));
+      if (p.unAn) li.append(el("span", "Mesure d'un an : le réglage reviendra à sa référence l'année suivante.", "approx"));
       ul.append(li);
     }
     carte.append(ul);
     if (parti.maintient.length) carte.append(el("p", "Défend aussi : " + parti.maintient.join(" ; "), "autres"));
     if (parti.nonRepresentables.length) carte.append(el("p", "Hors du jeu : " + parti.nonRepresentables.join(" ; "), "autres"));
-    const lignes = apercu(modifies);
+    const retours = M.retoursApresUnAn(parti.id);
+    const lignes = apercu(modifies, retours);
     const effet = el("div", null, "effet");
     for (const l of lignes) { const d = el("div"); const [k, ...v] = l.split(" : "); d.append(el("span", k + " : "), el("b", v.join(" : "), l.includes("→ game over") ? "ko" : "")); effet.append(d); }
     carte.append(effet);
@@ -550,6 +560,7 @@ function ouvrirConseil() {
     bouton.type = "button";
     bouton.onclick = () => {
       jeu.reglages = modifies;
+      if (Object.keys(retours).length) jeu.retours[Y + 1] = { ...(jeu.retours[Y + 1] || {}), ...retours };
       delete jeu.decisions[Y];
       for (const p of parti.propositions) { const lv = M.reglage(p.reglage).levier; if (p.reglage !== lv) document.getElementById("d-" + lv)?.setAttribute("open", ""); }
       synchroniserCurseurs();
@@ -579,11 +590,12 @@ const ERREURS_NL = {
   session_expired: "Reconnectez-vous à Claude pour utiliser cette fonction.",
 };
 
-function apercu(reglagesModifies) {
+function apercu(reglagesModifies, retours = {}) {
   const Y = annee();
   const base = { millesime, decisions: jeu.decisions, graine: jeu.graine ?? undefined, anneeRevelee: Y, anneeJouee: Y - 1 };
   const avant = M.etatPartie({ ...base, historique: { ...jeu.historique, [Y]: jeu.reglages } }).projection;
-  const apres = M.etatPartie({ ...base, historique: { ...jeu.historique, [Y]: reglagesModifies } }).projection;
+  const suite = Object.keys(retours).length ? { [Y + 1]: { ...reglagesModifies, ...retours } } : {};
+  const apres = M.etatPartie({ ...base, historique: { ...jeu.historique, [Y]: reglagesModifies, ...suite } }).projection;
   const an = (p) => p.annees.find(a => a.resultat.annee === Y);
   const lignes = [];
   if (an(avant) && an(apres)) {

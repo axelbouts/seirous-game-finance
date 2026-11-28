@@ -29,6 +29,8 @@ export interface Reglage {
   reference: number;
   /** Md€ par unité d'écart à la référence (et par année de cumul en mode rythme). */
   rendement: number;
+  /** Rendement quand la valeur dépasse la référence, s'il diffère (effet non linéaire). */
+  rendementHausse?: number;
   /** +1 si augmenter la valeur améliore le solde (hausse d'impôt), −1 sinon. */
   sens: 1 | -1;
   mode: ModeReglage;
@@ -49,17 +51,17 @@ export const REGLAGES: readonly Reglage[] = [
   v0({ id: "impot_revenu", levier: "impot_revenu", libelle: "Taux du barème de l'impôt sur le revenu", unite: "pt", min: -3, max: 3, pas: 0.5, reference: 0, rendement: 5, sens: 1, mode: "niveau", base: "≈ 5 Md€ par point ajouté à chaque tranche (IR 2027 : 102,5 Md€)" }),
   n2({ id: "ir_tranche_haute", levier: "impot_revenu", libelle: "Taux de la tranche la plus haute", unite: "%", min: 41, max: 60, pas: 1, reference: 45, rendement: 0.25, sens: 1, mode: "niveau", base: "≈ 0,25 Md€ par point, après réaction des hauts revenus" }),
   off({ id: "ir_indexation_bareme", levier: "impot_revenu", libelle: "Sous-indexation du barème de l'IR sur l'inflation", unite: "pt/an", min: 0, max: 3, pas: 0.5, reference: 0, rendement: 1.9, sens: 1, mode: "rythme", base: "ne pas indexer le barème (inflation 2,1 %) rapporterait près de 4 Md€ (PLF 2027, exposé des motifs de l'article 2)" }),
-  n2({ id: "ir_abattement_retraites", levier: "impot_revenu", libelle: "Plafond de l'abattement de 10 % sur les pensions, par foyer", unite: "€", min: 0, max: 4500, pas: 50, reference: 3000, rendement: 0.0012, sens: -1, mode: "niveau", base: "plafond ramené de 4 439 € à 3 000 € par le PLF 2027 (article 3) ; rendement non chiffré par le PLF, ≈ 1,2 Md€ par tranche de 1 000 €" }),
+  off({ id: "ir_abattement_retraites", levier: "impot_revenu", libelle: "Plafond de l'abattement de 10 % sur les pensions, par foyer", unite: "€", min: 0, max: 4500, pas: 50, reference: 3000, rendement: 0.00157, rendementHausse: 0.00097, sens: -1, mode: "niveau", base: "plafond ramené de 4 439 € à 3 000 € (PLF 2027, art. 3 : +1,4 Md€ en 2027, 4,6 millions de foyers) ; coût restant 4 715 M€ en 2027 (Voies et moyens, tome II, n° 120401)" }),
   n2({ id: "ir_quotient_familial", levier: "impot_revenu", libelle: "Plafond du quotient familial par demi-part", unite: "€", min: 1000, max: 2500, pas: 5, reference: 1845, rendement: 0.002, sens: -1, mode: "niveau", base: "plafond 2027 : 1 845 € (PLF 2027, article 2) ; ≈ 0,2 Md€ par tranche de 100 €" }),
   n2({ id: "ir_pfu", levier: "impot_revenu", libelle: "Taux d'impôt du prélèvement forfaitaire unique (flat tax)", unite: "%", min: 10, max: 25, pas: 0.5, reference: 12.8, rendement: 0.4, sens: 1, mode: "niveau", base: "≈ 0,4 Md€ par point, revenus du capital, après comportements" }),
   // ——— TVA
   v0({ id: "tva", levier: "tva", libelle: "Taux normal de TVA", unite: "%", min: 17, max: 25, pas: 0.5, reference: 20, rendement: 7, sens: 1, mode: "niveau", base: "≈ 7 Md€ par point de taux normal" }),
-  n2({ id: "tva_intermediaire", levier: "tva", libelle: "Taux intermédiaire de TVA (restauration, travaux, transports)", unite: "%", min: 7, max: 20, pas: 0.5, reference: 10, rendement: 1.7, sens: 1, mode: "niveau", base: "≈ 1,7 Md€ par point" }),
+  off({ id: "tva_intermediaire", levier: "tva", libelle: "Taux intermédiaire de TVA (restauration, travaux, hébergement)", unite: "%", min: 7, max: 20, pas: 0.5, reference: 10, rendement: 1.5, sens: 1, mode: "niveau", base: "les dépenses fiscales au taux de 10 % coûtent 14,8 Md€ par rapport au taux normal, soit ≈ 1,5 Md€ par point (Voies et moyens, tome II, annexe 3, toutes APU)" }),
   n2({ id: "tva_reduit", levier: "tva", libelle: "Taux réduit de TVA (alimentation, énergie)", unite: "%", min: 5, max: 10, pas: 0.5, reference: 5.5, rendement: 2.3, sens: 1, mode: "niveau", base: "≈ 2,3 Md€ par point" }),
   // ——— Impôt sur les sociétés
   v0({ id: "impot_societes", levier: "impot_societes", libelle: "Taux normal de l'impôt sur les sociétés", unite: "%", min: 15, max: 33, pas: 1, reference: 25, rendement: 2, sens: 1, mode: "niveau", base: "≈ 2 Md€ par point, après effets de base (IS 2027 : 58,5 Md€)" }),
-  n2({ id: "is_surtaxe", levier: "impot_societes", libelle: "Surtaxe d'IS supplémentaire des grandes entreprises", unite: "% de l'IS", min: 0, max: 40, pas: 2.5, reference: 0, rendement: 0.25, sens: 1, mode: "niveau", base: "en plus de la contribution exceptionnelle reconduite pour 2027 à 15,7 % et 31,4 % de l'IS (PLF 2027, article 15) ; IS des grandes entreprises ≈ 25 Md€" }),
-  n2({ id: "is_cir", levier: "impot_societes", libelle: "Taux du crédit d'impôt recherche", unite: "%", min: 0, max: 30, pas: 1, reference: 30, rendement: 0.25, sens: -1, mode: "niveau", base: "coût du CIR ≈ 7,5 Md€" }),
+  off({ id: "is_surtaxe", levier: "impot_societes", libelle: "Surtaxe d'IS supplémentaire des grandes entreprises", unite: "% de l'IS", min: 0, max: 40, pas: 1.25, reference: 0, rendement: 0.25, sens: 1, mode: "niveau", base: "en plus de la contribution exceptionnelle reconduite pour 2027 à 15,7 % et 31,4 % de l'IS, qui rapporte 5 Md€ (PLF 2027, art. 15 et évaluation préalable)" }),
+  off({ id: "is_cir", levier: "impot_societes", libelle: "Taux du crédit d'impôt recherche", unite: "%", min: 0, max: 30, pas: 1, reference: 30, rendement: 0.246, sens: -1, mode: "niveau", base: "coût du CIR : 7 382 M€ en 2027 (Voies et moyens, tome II, n° 200302)" }),
   // ——— CSG et cotisations
   v0({ id: "csg_cotisations", levier: "csg_cotisations", libelle: "Taux de CSG sur les revenus d'activité", unite: "%", min: 7.2, max: 11.2, pas: 0.1, reference: 9.2, rendement: 14, sens: 1, mode: "niveau", base: "≈ 14 Md€ par point de CSG" }),
   n2({ id: "csg_capital", levier: "csg_cotisations", libelle: "Taux de CSG sur les revenus du capital", unite: "%", min: 9.2, max: 13.6, pas: 0.1, reference: 10.6, rendement: 1, sens: 1, mode: "niveau", base: "≈ 1 Md€ par point" }),
@@ -71,17 +73,17 @@ export const REGLAGES: readonly Reglage[] = [
   n2({ id: "taxe_fonciere", levier: "patrimoine", libelle: "Taxe foncière : revalorisation des valeurs locatives", unite: "%", min: -10, max: 20, pas: 1, reference: 0, rendement: 0.45, sens: 1, mode: "niveau", base: "taxe foncière ≈ 45 Md€, perçue par les collectivités" }),
   // ——— Niches
   v0({ id: "niches", levier: "niches", libelle: "Rabot sur les principales niches fiscales", unite: "%", min: -10, max: 40, pas: 5, reference: 0, rendement: 0.6, sens: 1, mode: "niveau", base: "les 30 plus coûteuses ≈ 60 Md€" }),
-  n2({ id: "niche_emploi_domicile", levier: "niches", libelle: "Réduction du crédit d'impôt pour l'emploi à domicile", unite: "%", min: 0, max: 50, pas: 5, reference: 0, rendement: 0.065, sens: 1, mode: "niveau", base: "coût ≈ 6,5 Md€" }),
-  n2({ id: "niche_heures_sup", levier: "niches", libelle: "Suppression de l'exonération des heures supplémentaires", unite: "%", min: 0, max: 100, pas: 10, reference: 0, rendement: 0.03, sens: 1, mode: "niveau", base: "coût fiscal et social ≈ 3 Md€" }),
+  off({ id: "niche_emploi_domicile", levier: "niches", libelle: "Réduction du crédit d'impôt pour l'emploi à domicile", unite: "%", min: 0, max: 50, pas: 5, reference: 0, rendement: 0.0712, sens: 1, mode: "niveau", base: "coût : 7 117 M€ en 2027 (Voies et moyens, tome II, n° 110246)" }),
+  off({ id: "niche_heures_sup", levier: "niches", libelle: "Suppression de l'exonération d'impôt sur le revenu des heures supplémentaires", unite: "%", min: 0, max: 100, pas: 10, reference: 0, rendement: 0.0227, sens: 1, mode: "niveau", base: "coût : 2 273 M€ en 2027 (Voies et moyens, tome II, n° 120146) ; l'exonération de cotisations n'est pas incluse" }),
   // ——— Fiscalité écologique
   v0({ id: "fiscalite_ecologique", levier: "fiscalite_ecologique", libelle: "Taxe carbone", unite: "€/tCO₂", min: 0, max: 150, pas: 5, reference: 45, rendement: 0.25, sens: 1, mode: "niveau", base: "≈ 0,25 Md€ par €/t, gelée à 44,6 €/t depuis 2018" }),
-  n2({ id: "gazole_essence", levier: "fiscalite_ecologique", libelle: "Rattrapage de la taxe sur le gazole sur celle de l'essence", unite: "c€/L", min: 0, max: 15, pas: 1, reference: 0, rendement: 0.35, sens: 1, mode: "niveau", base: "≈ 35 milliards de litres de gazole par an" }),
+  off({ id: "niches_fossiles", levier: "fiscalite_ecologique", libelle: "Suppression des tarifs réduits d'accise sur le gazole professionnel", unite: "%", min: 0, max: 100, pas: 10, reference: 0, rendement: 0.0361, sens: 1, mode: "niveau", base: "transport routier de marchandises 1 306 M€, gazole non routier 398 M€, transport public de voyageurs 185 M€, autres usages 1 719 M€ en 2027 (Voies et moyens, tome II, n° 800221, 800201, 800222, 800229)" }),
   // ——— Retraites
   v0({ id: "retraites", levier: "retraites", libelle: "Sous-indexation des pensions sur l'inflation", unite: "pt/an", min: -1, max: 2, pas: 0.25, reference: 0, rendement: 3.6, sens: 1, mode: "rythme", base: "≈ 3,6 Md€ par point et par an (pensions ≈ 363 Md€)" }),
   n2({ id: "age_legal", levier: "retraites", libelle: "Âge légal de départ", unite: "ans", min: 62, max: 66, pas: 0.25, reference: 64, rendement: 9, sens: 1, mode: "niveau", delai: 4, base: "≈ 9 Md€ par année d'âge à plein effet, atteint en 4 ans" }),
   n2({ id: "retraites_aisees", levier: "retraites", libelle: "Sous-indexation des pensions au-dessus de 2 000 € par mois", unite: "pt/an", min: 0, max: 3, pas: 0.25, reference: 0, rendement: 1.4, sens: 1, mode: "rythme", base: "≈ 40 % de la masse des pensions" }),
   // ——— Santé
-  v0({ id: "sante_ondam", levier: "sante_ondam", libelle: "Progression de l'ONDAM", unite: "%/an", min: 1, max: 4.5, pas: 0.1, reference: 2.9, rendement: 2.8, sens: -1, mode: "rythme", base: "≈ 2,8 Md€ par point et par an (ONDAM 2027 : 279 Md€) ; référence = croissance du PIB en valeur" }),
+  v0({ id: "sante_ondam", levier: "sante_ondam", libelle: "Progression de l'ONDAM", unite: "%/an", min: 1, max: 4.5, pas: 0.1, reference: 2.9, rendement: 2.8, sens: -1, mode: "rythme", base: "≈ 2,8 Md€ par point et par an : ONDAM 273,3 Md€ en 2026, +2,0 % en 2027 (RESF, PLF 2027) ; référence = croissance du PIB en valeur" }),
   n2({ id: "franchises_medicales", levier: "sante_ondam", libelle: "Franchise médicale par boîte de médicaments", unite: "€", min: 0, max: 3, pas: 0.5, reference: 1, rendement: 0.8, sens: 1, mode: "niveau", base: "le doublement de 2024 (0,50 € → 1 €) ≈ 0,8 Md€" }),
   n2({ id: "prix_medicaments", levier: "sante_ondam", libelle: "Baisse annuelle des prix des médicaments remboursés", unite: "%/an", min: 0, max: 5, pas: 0.5, reference: 0, rendement: 0.25, sens: 1, mode: "rythme", base: "médicaments remboursés ≈ 25 Md€" }),
   n2({ id: "jours_carence", levier: "sante_ondam", libelle: "Jours de carence des arrêts maladie", unite: "jours", min: 0, max: 7, pas: 1, reference: 3, rendement: 0.25, sens: 1, mode: "niveau", base: "≈ 0,25 Md€ par jour de carence" }),
@@ -148,7 +150,9 @@ export function montantsParSousLevier(historique: Historique, annees: number[]):
     let effectif = 0;
     const montants: Record<number, number> = {};
     for (const a of annees) {
-      const ecart = ((parAnnee[a]![r.id] ?? r.reference) - r.reference) * r.rendement * r.sens;
+      const v = parAnnee[a]![r.id] ?? r.reference;
+      const taux = v > r.reference && r.rendementHausse !== undefined ? r.rendementHausse : r.rendement;
+      const ecart = (v - r.reference) * taux * r.sens;
       if (r.mode === "rythme") {
         cumul += ecart;
         montants[a] = arrondi(cumul);

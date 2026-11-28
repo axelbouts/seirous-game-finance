@@ -20,6 +20,8 @@ export interface PropositionPartie {
   reglage: string;
   valeur: number;
   approximation?: string;
+  /** Mesure d'un an : le réglage revient à sa référence l'année suivante. */
+  unAn?: true;
 }
 
 export interface Parti {
@@ -57,7 +59,7 @@ export const PARTIS: readonly Parti[] = [
     propositions: [
       { texte: "Impôt plancher de 2 % sur les patrimoines de plus de 100 M€ (taxe Zucman)", reglage: "taxe_tres_hauts_patrimoines", valeur: 2 },
       { texte: "Suspendre la réforme des retraites de 2023", reglage: "age_legal", valeur: 62.75, approximation: "âge figé à 62 ans et 9 mois" },
-      { texte: "Maintenir la contribution exceptionnelle des grandes entreprises à ses taux de 2025", reglage: "is_surtaxe", valeur: 7.5, approximation: "écart moyen entre les taux de 2025 (20,6 % et 41,2 %) et ceux, réduits, du PLF 2027 (15,7 % et 31,4 %)" },
+      { texte: "Maintenir la contribution exceptionnelle des grandes entreprises à ses taux de 2025", reglage: "is_surtaxe", valeur: 6.25, approximation: "revenir aux taux de 2025 (20,6 % et 41,2 %) au lieu de 15,7 % et 31,4 % ajoute ≈ 31 % aux 5 Md€ attendus" },
     ],
     maintient: ["Indexation des pensions sur l'inflation"],
     nonRepresentables: ["Taxation des rachats d'actions"],
@@ -68,7 +70,7 @@ export const PARTIS: readonly Parti[] = [
     source: "Programme du Nouveau Front populaire (juin 2024) ; proposition de loi « Zucman » adoptée à l'Assemblée en février 2025",
     propositions: [
       { texte: "Impôt plancher de 2 % sur les patrimoines de plus de 100 M€ (taxe Zucman)", reglage: "taxe_tres_hauts_patrimoines", valeur: 2 },
-      { texte: "Supprimer les niches fiscales favorables aux énergies fossiles", reglage: "gazole_essence", valeur: 15, approximation: "modélisé par l'alignement de la taxe sur le gazole sur celle de l'essence" },
+      { texte: "Supprimer les niches fiscales favorables aux énergies fossiles", reglage: "niches_fossiles", valeur: 100, approximation: "limité aux tarifs réduits de gazole professionnel recensés dans les dépenses fiscales" },
       { texte: "Revenir à la retraite à 62 ans", reglage: "age_legal", valeur: 62 },
     ],
     maintient: [],
@@ -91,10 +93,10 @@ export const PARTIS: readonly Parti[] = [
     nom: "Les Démocrates (MoDem)",
     source: "Plan budgétaire présenté par François Bayrou le 15 juillet 2025",
     propositions: [
-      { texte: "Année blanche : pas de revalorisation des pensions", reglage: "retraites", valeur: 1.75, approximation: "sous-indexation d'environ l'inflation ; à remettre à zéro l'année suivante pour un gel d'un an" },
-      { texte: "Année blanche : pas de revalorisation des prestations sociales", reglage: "aides_transferts", valeur: 1.75, approximation: "même logique que pour les pensions" },
+      { texte: "Année blanche : pas de revalorisation des pensions", reglage: "retraites", valeur: 1.75, unAn: true, approximation: "sous-indexation d'environ l'inflation, pendant un an" },
+      { texte: "Année blanche : pas de revalorisation des prestations sociales", reglage: "aides_transferts", valeur: 1.75, unAn: true, approximation: "sous-indexation d'environ l'inflation, pendant un an" },
       { texte: "Doubler les franchises médicales", reglage: "franchises_medicales", valeur: 2 },
-      { texte: "Année blanche : pas de revalorisation du barème de l'impôt sur le revenu", reglage: "ir_indexation_bareme", valeur: 2, approximation: "sous-indexation d'environ l'inflation" },
+      { texte: "Année blanche : pas de revalorisation du barème de l'impôt sur le revenu", reglage: "ir_indexation_bareme", valeur: 2, unAn: true, approximation: "sous-indexation d'environ l'inflation, pendant un an" },
     ],
     maintient: ["Âge légal à 64 ans"],
     nonRepresentables: ["Suppression de deux jours fériés"],
@@ -124,6 +126,13 @@ export const PARTIS: readonly Parti[] = [
     nonRepresentables: ["Baisse de la contribution française au budget européen", "Réduction des dépenses liées à l'immigration"],
   },
 ];
+
+/** Réglages à remettre à leur référence l'année suivante (mesures d'un an). */
+export function retoursApresUnAn(id: string): Reglages {
+  const parti = PARTIS.find((p) => p.id === id);
+  if (!parti) throw new Error(`Parti inconnu : ${id}`);
+  return Object.fromEntries(parti.propositions.filter((p) => p.unAn).map((p) => [p.reglage, reglage(p.reglage).reference]));
+}
 
 /** Les réglages d'un budget qui suit la politique d'un parti (le reste à la référence). */
 export function politiqueDuParti(id: string): Reglages {

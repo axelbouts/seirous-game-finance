@@ -63,8 +63,10 @@ Les mesures emblématiques des principaux groupes de l'Assemblée (LFI, PS, Éco
 `data/millesime-plf2027.json`, sourcé ligne à ligne :
 
 - **Officiel** (PLF 2027, avis HCFP 2026-5) : croissance, déflateur, solde et dette 2025-2027, charge d'intérêts des APU 2026-2027, OAT 10 ans, stock-flux.
-- **Objectif du Gouvernement** : solde 2028-2029.
-- **Hypothèses** : 2030-2031, croissance au potentiel après 2027, OAT stable, stock-flux +0,5 pt.
+- **Objectif du Gouvernement** (RESF, tableaux 1 et 21) : croissance, déflateur, solde et dette 2028-2030.
+- **Hypothèses** : 2031 (prolongation du RESF), OAT maintenue à 4,3 % après 2027.
+
+Les rendements des réglages viennent, quand c'est indiqué « source officielle », du tome II des Voies et moyens (coût de chaque dépense fiscale), des évaluations préalables des articles du PLF 2027 et du RESF. Les autres restent des estimations à sourcer.
 
 Contrôles de calage dans les tests : le stock-flux 2027 recalculé retrouve celui du HCFP (+0,5 pt), et la règle de refinancement retrouve le taux apparent 2027 implicite.
 

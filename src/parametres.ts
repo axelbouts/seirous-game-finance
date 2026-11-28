@@ -21,8 +21,8 @@ export const PARAMETRES_DEFAUT: Parametres = {
   primeParDegradation: 0.002,
   // Une dégradation par tranche de 3 points de dette au-dessus de la trajectoire annoncée.
   paliersDegradation: 0.03,
-  // Hypothèse : écart OAT-Bund ≈ 0,8 point.
-  spreadReference: 0.008,
+  // Écart OAT-Bund de 70 pb au 1er janvier 2026 (Rapport sur la dette des APU, PLF 2027).
+  spreadReference: 0.007,
 };
 
 /** Plages autorisées en mode expert (bornes incluses). */

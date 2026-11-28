@@ -5,11 +5,11 @@ import { json, millesime, permanent, POINT } from "./outils";
 describe("test de non-régression n° 1 : sans mesure, le moteur retrouve la trajectoire officielle", () => {
   const objectifs = simuler({ millesime, reference: "objectifs" });
 
-  it.each(millesime.annees.filter((a) => a.dette !== undefined))("$annee : solde, dette et intérêts publiés à ±0,1 point", (a) => {
+  it.each(millesime.annees.filter((a) => a.dette !== undefined))("$annee : solde, dette (et intérêts quand ils sont publiés) à ±0,1 point", (a) => {
     const r = objectifs.find((x) => x.annee === a.annee)!;
     expect(Math.abs(r.soldePublic - a.soldePublic)).toBeLessThan(POINT);
     expect(Math.abs(r.dette - a.dette!)).toBeLessThan(POINT);
-    expect(Math.abs(r.chargeInterets - a.chargeInterets!)).toBeLessThan(POINT);
+    if (a.chargeInterets !== undefined) expect(Math.abs(r.chargeInterets - a.chargeInterets)).toBeLessThan(POINT);
   });
 
   it("toutes les années : solde annoncé retrouvé, aucun effet parasite", () => {

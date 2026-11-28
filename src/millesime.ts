@@ -28,6 +28,7 @@ export interface MillesimeJson {
     stockFlux?: number;
     tauxOat10: number;
     statut: string;
+    nature?: "prevision" | "objectif" | "hypothese";
   }>;
 }
 
@@ -65,6 +66,7 @@ export function chargerMillesime(json: MillesimeJson): Millesime {
     annees: json.annees.map((a) => ({
       annee: a.annee,
       statut: a.statut,
+      nature: a.nature,
       croissanceReelle: pct(a.croissanceReelle),
       deflateur: pct(a.deflateur),
       soldePublic: pct(a.soldePublic),
@@ -110,6 +112,7 @@ export function scenarioReference(m: Millesime, partRefinancement = PARAMETRES_D
     return {
       annee: a.annee,
       statut: a.statut,
+      nature: a.nature,
       croissanceReelle: a.croissanceReelle,
       deflateur: a.deflateur,
       soldePublic: a.soldePublic,

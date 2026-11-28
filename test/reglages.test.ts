@@ -55,10 +55,15 @@ describe("niveau 2 : sous-leviers", () => {
     expect(mesures[0]!.montants[2027]).toBeCloseTo(7 + 2.3, 9);
   });
 
-  it("supprimer l'abattement des retraités, déjà plafonné à 3 000 € par le PLF 2027, rapporte environ 3,6 Md€", () => {
+  it("supprimer l'abattement des retraités, déjà plafonné à 3 000 € par le PLF 2027, rapporte son coût officiel de 4,7 Md€", () => {
     const [m] = mesuresDepuisReglages({ ir_abattement_retraites: 0 }, annees, "immediate");
     expect(m!.levier).toBe("impot_revenu");
-    expect(m!.montants[2027]).toBeCloseTo(3.6, 9);
+    expect(m!.montants[2027]).toBeCloseTo(4.71, 2);
+  });
+
+  it("revenir au plafond de 4 439 € coûte environ 1,4 Md€, symétrique de l'économie du PLF 2027 (article 3)", () => {
+    const [m] = mesuresDepuisReglages({ ir_abattement_retraites: 4450 }, annees, "immediate");
+    expect(m!.montants[2027]).toBeCloseTo(-1.41, 1);
   });
 
   it("ne pas indexer le barème une année rapporte près de 4 Md€, durablement (PLF 2027, article 2)", () => {
