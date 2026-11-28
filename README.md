@@ -54,6 +54,10 @@ Règles ajoutées pour que les aléas restent jouables : au plus une dégradatio
 
 Le joueur décrit une mesure (« supprimer l'abattement de 10 % des retraités »). Claude la **traduit** en positions des réglages existants, sans rien chiffrer lui-même ; le moteur calcule l'effet avec ses hypothèses publiées. La réponse est validée (leviers connus, bornes, pas) et l'effet prévisualisé avant application. Dans le prototype, cela passe par la capacité `sample` de l'artifact, sur le compte Claude du joueur.
 
+### Conseil des partis (`src/partis.ts`)
+
+Les mesures emblématiques des principaux groupes de l'Assemblée (LFI, PS, Écologistes, Renaissance, MoDem, LR, RN), tirées de documents publics de 2024-2025 et traduites en réglages, avec leur source, les approximations signalées et ce qui n'est pas représentable. Même format pour tous, 3 à 4 mesures chacun, ordre tiré au hasard par partie. Les partis ne s'expriment pas à la première personne. « Suivre cette politique » ajoute leurs mesures au budget du joueur sans effacer ses autres réglages. **Contenu non officiel, à vérifier et à mettre à jour avec les programmes pour 2027.**
+
 ## Données
 
 `data/millesime-plf2027.json`, sourcé ligne à ligne :

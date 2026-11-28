@@ -152,6 +152,24 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .detail summary { cursor: pointer; font-size: 12.5px; color: var(--accent); padding: 2px 0 6px; }
 .detail .lever { padding-left: 12px; border-left: 2px solid var(--accent-soft); }
 .detail .lever:last-child { border-bottom: none; }
+dialog#conseil { width: min(1040px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--bg); color: var(--ink); }
+dialog#conseil::backdrop { background: rgb(10 14 30 / .55); }
+.conseil-tete { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: start; gap: 12px; padding: 16px 18px 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.conseil-tete h2 { font-size: 22px; }
+.conseil-tete .sub { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; }
+.avert { margin: 12px 18px 0; font-size: 12.5px; color: var(--muted); }
+.cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 14px; padding: 14px 18px 18px; }
+.carte { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: grid; gap: 10px; align-content: start; }
+.carte h3 { margin: 0; font: 700 17px/1.2 var(--font-display); }
+.carte .src { font-size: 11.5px; color: var(--muted); margin: 0; }
+.carte ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 13.5px; }
+.carte .reg { display: block; font: 500 12px/1.4 var(--font-data); color: var(--accent); }
+.carte .approx { display: block; font-size: 11.5px; color: var(--muted); }
+.carte .autres { font-size: 12px; color: var(--muted); margin: 0; }
+.carte .effet { background: var(--accent-soft); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; display: grid; gap: 2px; }
+.carte .effet b { font-weight: 600; }
+.carte .effet b.ko { color: var(--ko); }
+.carte button { justify-self: start; }
 #levers[aria-disabled="true"] { opacity: .55; pointer-events: none; }
 </style>
 <div class="wrap">
@@ -192,6 +210,7 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
         <div style="display:grid;gap:8px">
           <h2 id="titre-reglages">Vos réglages</h2>
           <div class="summary" id="summary"></div>
+          <p class="note" id="info-reglages" role="status" aria-live="polite"></p>
         </div>
         <div class="nl" id="nl" hidden>
           <label for="nl-texte">Décrire une mesure</label>
@@ -206,6 +225,18 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 
   <p class="note">Prototype de test d'interface. Données : PLF 2027 et avis du HCFP n° 2026-5 jusqu'en 2027 ; objectifs du Gouvernement en 2028-2029 ; hypothèses au-delà. Le Conseil budgétaire du briefing est fictif. Chaque réglage est converti en milliards avec un rendement moyen (survolez un réglage pour voir sa base) : ce sont des ordres de grandeur, pas des chiffrages officiels. Les taux s'appliquent l'année où vous les choisissez ; les réglages « par an » se cumulent d'une année sur l'autre. Multiplicateurs, seuils, aléas et coût politique sont des hypothèses de travail à valider par un comité scientifique.</p>
 </div>
+
+<dialog id="conseil" aria-labelledby="conseil-titre">
+  <div class="conseil-tete">
+    <div>
+      <h2 id="conseil-titre">Conseil des partis</h2>
+      <p class="sub" id="conseil-sous"></p>
+    </div>
+    <button type="button" id="conseil-fermer" aria-label="Fermer le conseil">Fermer</button>
+  </div>
+  <p class="avert" id="conseil-avert"></p>
+  <div class="cartes" id="cartes"></div>
+</dialog>
 
 <script>/*MOTEUR*/</script>
 <script>
@@ -425,7 +456,7 @@ function rendrePhase(e) {
   const a = e.projection.annees.find(x => x.resultat.annee === Y);
   if (jeu.phase === "arbitrage") {
     box.innerHTML = `<h3>Budget ${Y}</h3><p>Ajustez vos réglages ci-dessous. Le Conseil budgétaire réagit en direct ; le Parlement tranchera au vote.</p>
-      <div class="actions"><button type="button" class="primary" data-action="vote">Soumettre le budget ${Y} au Parlement</button></div>`;
+      <div class="actions"><button type="button" class="primary" data-action="vote">Soumettre le budget ${Y} au Parlement</button><button type="button" data-action="conseil">Consulter le conseil des partis</button></div>`;
   } else if (jeu.phase === "vote") {
     const v = a.vote;
     const texte = {
@@ -467,6 +498,8 @@ document.getElementById("phase").addEventListener("click", ev => {
   const action = ev.target.closest("button")?.dataset.action;
   if (!action) return;
   const Y = annee();
+  if (action === "conseil") return ouvrirConseil();
+  document.getElementById("info-reglages").textContent = "";
   if (action === "vote") jeu.phase = "vote";
   else if (action === "retour") { delete jeu.decisions[Y]; jeu.phase = "arbitrage"; }
   else if (action === "forcer") jeu.decisions[Y] = "forcer";
@@ -483,6 +516,54 @@ document.getElementById("phase").addEventListener("click", ev => {
   rendre();
   document.getElementById("phase").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
+
+// --- Conseil des partis : propositions publiques traduites en réglages, effets calculés par le moteur. ---
+function ouvrirConseil() {
+  const Y = annee();
+  const dlg = document.getElementById("conseil");
+  document.getElementById("conseil-sous").textContent = `Leurs mesures emblématiques, appliquées à votre budget ${Y}. Ce ne sont pas des budgets complets : à vous de compléter.`;
+  document.getElementById("conseil-avert").textContent = M.AVERTISSEMENT_PARTIS + " Les partis sont présentés dans un ordre tiré au hasard.";
+  const cartes = document.getElementById("cartes");
+  cartes.replaceChildren();
+  const graine = jeu.graine ?? 0;
+  for (const parti of M.ordreDesPartis(graine)) {
+    const modifies = { ...jeu.reglages };
+    for (const p of parti.propositions) modifies[p.reglage] = p.valeur;
+    const carte = el("article", null, "carte");
+    carte.append(el("h3", parti.nom), el("p", "Source : " + parti.source, "src"));
+    const ul = el("ul");
+    for (const p of parti.propositions) {
+      const r = M.reglage(p.reglage);
+      const li = el("li", p.texte);
+      li.append(el("span", `${r.libelle} : ${valeurTexte(r, jeu.reglages[p.reglage])} → ${valeurTexte(r, p.valeur)}`, "reg"));
+      if (p.approximation) li.append(el("span", "Approximation : " + p.approximation, "approx"));
+      ul.append(li);
+    }
+    carte.append(ul);
+    if (parti.maintient.length) carte.append(el("p", "Défend aussi : " + parti.maintient.join(" ; "), "autres"));
+    if (parti.nonRepresentables.length) carte.append(el("p", "Hors du jeu : " + parti.nonRepresentables.join(" ; "), "autres"));
+    const lignes = apercu(modifies);
+    const effet = el("div", null, "effet");
+    for (const l of lignes) { const d = el("div"); const [k, ...v] = l.split(" : "); d.append(el("span", k + " : "), el("b", v.join(" : "), l.includes("→ game over") ? "ko" : "")); effet.append(d); }
+    carte.append(effet);
+    const bouton = el("button", "Suivre cette politique", "primary");
+    bouton.type = "button";
+    bouton.onclick = () => {
+      jeu.reglages = modifies;
+      delete jeu.decisions[Y];
+      for (const p of parti.propositions) { const lv = M.reglage(p.reglage).levier; if (p.reglage !== lv) document.getElementById("d-" + lv)?.setAttribute("open", ""); }
+      synchroniserCurseurs();
+      dlg.close();
+      rendre();
+      document.getElementById("info-reglages").textContent = `Mesures de ${parti.nom} ajoutées à votre budget ${Y}. Vos autres réglages sont conservés.`;
+    };
+    carte.append(bouton);
+    cartes.append(carte);
+  }
+  dlg.showModal();
+}
+document.getElementById("conseil-fermer").addEventListener("click", () => document.getElementById("conseil").close());
+document.getElementById("conseil").addEventListener("click", ev => { if (ev.target.id === "conseil") ev.target.close(); });
 
 // --- Mesures en langage naturel : Claude traduit en réglages, le moteur chiffre. ---
 let sample = null;
