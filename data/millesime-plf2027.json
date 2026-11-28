@@ -1,0 +1,19 @@
+{
+  "nom": "Millésime PLF 2027 (v0, à recaler)",
+  "sources": [
+    "Insee, comptes des APU 2025 — https://www.insee.fr/fr/statistiques/8956575",
+    "PLF 2027, chiffres clés — https://www.budget.gouv.fr/documentation/file-download/33478",
+    "Avis HCFP 2026-5",
+    "Spécification « Budget de la Nation », section 3 — https://claude.ai/artifact/NJmCPJPvUJzJDE4Cfs1WtN"
+  ],
+  "_unites": "ratios et taux en % (du PIB pour les soldes, la dette et les intérêts), PIB en Md€ courants",
+  "_avertissement": "Seuls le solde 2026-2027, la croissance 2027, la dette 2026 et le PIB nominal (dérivé de la dépense en Md€ et en % du PIB) viennent de la spécification. Tout ce qui est marqué 'hypothèse' est à remplacer par les tableaux du PLF 2027 / RESF / rapport d'avancement annuel.",
+  "initial": { "annee": 2026, "pibNominal": 3051, "dette": 119.3, "soldePublic": -5.4 },
+  "annees": [
+    { "annee": 2027, "croissanceReelle": 1.0, "deflateur": 1.64, "soldePublic": -5.0, "chargeInterets": 2.5, "dette": 121.2, "tauxOat10": 3.5, "statut": "PLF 2027 (solde, croissance, PIB) ; hypothèse (intérêts APU, dette, OAT)" },
+    { "annee": 2028, "croissanceReelle": 1.2, "deflateur": 1.6, "soldePublic": -4.1, "chargeInterets": 2.7, "dette": 122.0, "tauxOat10": 3.5, "statut": "hypothèse" },
+    { "annee": 2029, "croissanceReelle": 1.2, "deflateur": 1.6, "soldePublic": -3.0, "chargeInterets": 2.8, "dette": 121.6, "tauxOat10": 3.5, "statut": "cible PLF 2027 (solde 3 %) ; hypothèse (reste)" },
+    { "annee": 2030, "croissanceReelle": 1.2, "deflateur": 1.7, "soldePublic": -2.8, "chargeInterets": 2.9, "dette": 121.0, "tauxOat10": 3.5, "statut": "hypothèse" },
+    { "annee": 2031, "croissanceReelle": 1.2, "deflateur": 1.7, "soldePublic": -2.6, "chargeInterets": 3.0, "dette": 120.2, "tauxOat10": 3.5, "statut": "hypothèse" }
+  ]
+}
